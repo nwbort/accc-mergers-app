@@ -147,10 +147,14 @@ class Tracker(private val repo: Repository, private val store: TrackingStore) {
 
         val fromIndustries = industryEvents(manifest)
 
-        val before = store.current()
+        val following = store.current()
         val events = TrackedEvents.inboxOrder(
-            details.values.filter { before.isTracked(it.merger_id) }.flatMap(TrackedEvents::of) + fromIndustries,
+            details.values.filter { following.isTracked(it.merger_id) }.flatMap(TrackedEvents::of) + fromIndustries,
         )
+        // A re-uploaded document the site re-dated has a new key; carry what was
+        // seen or notified under its old one over, so it isn't news again.
+        carryOver(events)
+        val before = store.current()
         // An industry's line that repeats a followed merger's own event, or
         // another followed industry's, is never shown. It's marked read so it
         // doesn't turn up as news later, when the merger or the other industry
@@ -163,6 +167,13 @@ class Tracker(private val repo: Repository, private val store: TrackingStore) {
         val newFilings = if (state.notifyNewFilings) newFilings(state, manifest) else emptyList()
 
         SyncResult(events, fresh, newFilings, failed).also { _last.value = it }
+    }
+
+    private suspend fun carryOver(events: List<TrackedEvent>) {
+        val state = store.current()
+        val (seen, notified) = TrackedEvents.carriedOver(events, state.seen, state.notified)
+        store.markSeen(seen)
+        store.markNotified(notified)
     }
 
     /**

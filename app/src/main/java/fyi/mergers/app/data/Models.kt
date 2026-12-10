@@ -145,6 +145,8 @@ data class MergerEvent(
     val is_questionnaire_event: Boolean = false,
     val is_appeal: Boolean = false,
     val appeal_base_title: String? = null,
+    /** Dates the event carried before a re-upload re-dated it (the site's `previous_dates`). */
+    val previous_dates: List<String> = emptyList(),
     val determination_table_content: List<TableItem> = emptyList(),
     val determination_statement_of_reasons: List<StatementBlock> = emptyList(),
 )

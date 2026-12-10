@@ -140,6 +140,23 @@ class LogicTest {
     }
 
     @Test
+    fun a_re_dated_re_upload_is_not_news_again() {
+        // MN-75031: the ACCC re-uploaded the remedy offer and the site re-dated
+        // it from 30 to 26 November, keeping the old date in previous_dates.
+        val remedy = MergerEvent(
+            date = "2026-11-26T12:00:00Z", title = "Remedy offer", display_title = "Remedy offer",
+            previous_dates = listOf("2026-11-30T12:00:00Z"),
+        )
+        val m = detail("MN-01016").copy(events = listOf(remedy))
+        val e = TrackedEvents.timeline(m).single()
+        val old = "MN-01016_2026-11-30T12:00:00Z_Remedy offer"
+        assertEquals(listOf(old), e.previousKeys)
+        assertEquals(listOf(e.key) to listOf(e.key), TrackedEvents.carriedOver(listOf(e), setOf(old), setOf(old)))
+        assertEquals(emptyList<String>() to listOf(e.key), TrackedEvents.carriedOver(listOf(e), emptySet(), setOf(old)))
+        assertEquals(emptyList<String>() to emptyList<String>(), TrackedEvents.carriedOver(listOf(e), emptySet(), emptySet()))
+    }
+
+    @Test
     fun a_followed_merger_is_notified_once_not_again_by_its_industry() {
         fun ev(id: String, industry: String?) = fyi.mergers.app.tracking.TrackedEvent(
             key = "$id-$industry", mergerId = id, mergerName = id, date = "2026-11-10",
