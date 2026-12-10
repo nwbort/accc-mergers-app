@@ -27,6 +27,12 @@ data class TrackedEvent(
     val short: String? = null,
     /** The last day of something spread over days (a Tribunal hearing); not part of the key. */
     val endDate: String? = null,
+    /**
+     * Keys this event may already have been seen or notified under: its key at
+     * each date it carried before the ACCC re-uploaded its document and the
+     * site re-dated it. The same document, so not news.
+     */
+    val previousKeys: List<String> = emptyList(),
 )
 
 /**
@@ -69,6 +75,8 @@ object TrackedEvents {
             upcoming = false,
             documentUrl = e.url,
             documentUrlGh = e.url_gh,
+            previousKeys = if (appealDoc != null) emptyList()
+            else e.previous_dates.map { key(m.merger_id, it, e.label()) },
         )
     }
 
@@ -190,6 +198,17 @@ object TrackedEvents {
     /** An industry line's key without the industry, so the same filing under two industries matches. */
     private fun sameNews(e: TrackedEvent): String =
         e.industryCode?.let { e.key.removePrefix("ind_${it}_") } ?: e.key
+
+    /**
+     * The keys to mark seen, and those to mark notified, for events already
+     * seen or notified under one of their [TrackedEvent.previousKeys]. As the
+     * site's `getLegacyEventKeys`.
+     */
+    fun carriedOver(events: List<TrackedEvent>, seen: Set<String>, notified: Set<String>): Pair<List<String>, List<String>> {
+        val moved = events.filter { it.previousKeys.isNotEmpty() && it.key !in notified }
+        return moved.filter { e -> e.previousKeys.any { it in seen } }.map { it.key } to
+            moved.filter { e -> e.previousKeys.any { it in notified } }.map { it.key }
+    }
 
     /** Newest first, and each event once. */
     fun inboxOrder(events: List<TrackedEvent>): List<TrackedEvent> =
