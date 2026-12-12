@@ -2,7 +2,6 @@ package fyi.mergers.app.ui
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -264,7 +263,7 @@ internal fun NotificationsBanner() {
                 Text("Updates will wait here instead.", style = MaterialTheme.typography.bodySmall)
             }
             TextButton(onClick = {
-                val denied = context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+                val denied = Notifier.needsPermission(context)
                 if (denied) {
                     launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
                 } else {

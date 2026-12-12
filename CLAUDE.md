@@ -4,6 +4,13 @@ Guidance for Claude when working in this repository.
 
 ## What this is
 
+Versions: `minSdk` 31 (Android 12), `targetSdk` and `compileSdk` 37. Anything
+newer than 31 needs a `Build.VERSION.SDK_INT` check: lint's `NewApi` is fatal
+(`app/build.gradle.kts`), so the release build fails without one, and the
+`launch` job opens the APK on API 31 as well as API 37. The notification
+permission only exists from 33, so ask through `Notifier.needsPermission`,
+never `checkSelfPermission` directly (below 33 it reads as denied).
+
 The Android app for mergers.fyi (the `nwbort/accc-mergers` repo). It reads the
 site's generated JSON from `https://mergers.fyi/data/` (`data/Api.kt`); there
 is no backend. Status, outcome and tracking rules are ports of the site's

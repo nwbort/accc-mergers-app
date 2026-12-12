@@ -2,7 +2,6 @@ package fyi.mergers.app.ui
 
 import androidx.compose.ui.semantics.stateDescription
 import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
@@ -115,6 +114,7 @@ import fyi.mergers.app.data.mergerPageUrl
 import fyi.mergers.app.data.outcomeInput
 import fyi.mergers.app.data.outcomeText
 import fyi.mergers.app.data.stageLabel
+import fyi.mergers.app.notify.Notifier
 import fyi.mergers.app.tracking.TrackedEvents
 import fyi.mergers.app.ui.theme.AppealIndigo
 import fyi.mergers.app.ui.theme.reasonsColors
@@ -147,7 +147,7 @@ fun MergerDetailScreen(vm: AppViewModel, id: String) {
     val toggleFollow = {
         val now = vm.toggleFollow(id)
         haptic(now)
-        if (now && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        if (now && Notifier.needsPermission(context)) {
             notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         scope.launch {

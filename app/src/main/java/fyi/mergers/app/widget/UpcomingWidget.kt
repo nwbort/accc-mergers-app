@@ -8,6 +8,7 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
+import android.os.Build
 import android.view.View
 import android.widget.RemoteViews
 import androidx.work.Constraints
@@ -94,6 +95,8 @@ class UpcomingWidget : AppWidgetProvider() {
          * once a day is plenty.
          */
         private fun preview(context: Context, manager: AppWidgetManager, events: List<UpcomingEvent>) {
+            // Generated previews are Android 15's; earlier pickers show previewLayout.
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.VANILLA_ICE_CREAM) return
             if (!WidgetPrefs.due(context, "upcoming.preview", 24 * 60 * 60 * 1000L)) return
             runCatching {
                 manager.setWidgetPreview(

@@ -23,7 +23,7 @@ needs no server of its own.
   (determinations, consultations, competition concerns, public benefit,
   hearings); *Search* is a bar that opens the app's search.
 
-Android 17 (API 37) only. Kotlin, Jetpack Compose with Material 3,
+Android 12 (API 31) and later, targeting Android 17 (API 37). Kotlin, Jetpack Compose with Material 3,
 Navigation 3, WorkManager, DataStore and kotlinx.serialization.
 
 ## Installing
