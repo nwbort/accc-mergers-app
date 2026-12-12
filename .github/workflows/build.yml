@@ -158,22 +158,35 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # The release APK, after R8, opened on a real Android emulator. It starts
-  # as soon as the APK is built, without waiting for the unit tests. Nothing
-  # is published unless the tests pass and the app starts and stays up.
+  # The release APK, after R8, opened on a real Android emulator at both ends
+  # of the versions it supports. It starts as soon as the APK is built,
+  # without waiting for the unit tests. Nothing is published unless the tests
+  # pass and the app starts and stays up on both.
   launch:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        # The newest Android the app targets and the oldest it installs on
+        # (minSdk), as Automated Test Device images: the full google_apis
+        # one kept losing its system server on the runner's software GPU
+        # (launcher and background services dying with DEAD_OBJECT), taking
+        # every install and launch with it. ATD drops the launcher and that
+        # background load. API 37 boots slowly, so it gets longer than the
+        # usual 10 minutes.
+        include:
+          - api: "37"
+            image: "system-images;android-37.0;google_atd;x86_64"
+            boot_minutes: "20"
+          - api: "31"
+            image: "system-images;android-31;google_atd;x86_64"
+            boot_minutes: "15"
+    name: launch (API ${{ matrix.api }})
     env:
-      # The only Android the app supports: 17 (API 37), as an Automated Test
-      # Device image: the full google_apis one kept losing its system server
-      # on the runner's software GPU (launcher and background services dying
-      # with DEAD_OBJECT), taking every install and launch with it. ATD drops
-      # the launcher and that background load. It also boots slowly, so it
-      # gets longer than the usual 10 minutes.
-      IMAGE: "system-images;android-37.0;google_atd;x86_64"
-      BOOT_MINUTES: "20"
+      IMAGE: ${{ matrix.image }}
+      BOOT_MINUTES: ${{ matrix.boot_minutes }}
     steps:
       - name: Check out
         uses: actions/checkout@v7
@@ -197,7 +210,7 @@ jobs:
         if: always()
         uses: actions/upload-artifact@v7
         with:
-          name: launch
+          name: launch-api-${{ matrix.api }}
           path: launch/
           retention-days: 7
           if-no-files-found: ignore

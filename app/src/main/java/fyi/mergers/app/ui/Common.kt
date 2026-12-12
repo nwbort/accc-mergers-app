@@ -41,6 +41,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.snapshotFlow
+import fyi.mergers.app.notify.Notifier
 import kotlinx.coroutines.launch
 import androidx.compose.animation.core.animate
 import androidx.compose.foundation.gestures.Orientation
@@ -686,7 +687,7 @@ fun rememberMergerFollowToggle(vm: AppViewModel, snackbar: SnackbarHostState): (
     return { id ->
         val now = vm.toggleFollow(id)
         haptic(now)
-        if (now && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        if (now && Notifier.needsPermission(context)) {
             notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         scope.launch {

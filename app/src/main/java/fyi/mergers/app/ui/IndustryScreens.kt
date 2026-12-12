@@ -1,7 +1,6 @@
 package fyi.mergers.app.ui
 
 import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
@@ -75,6 +74,7 @@ import fyi.mergers.app.data.IndustryRef
 import fyi.mergers.app.data.MergerSummary
 import fyi.mergers.app.data.industryPageUrl
 import fyi.mergers.app.data.node
+import fyi.mergers.app.notify.Notifier
 import fyi.mergers.app.ui.theme.phaseAccent
 import kotlinx.coroutines.launch
 import java.util.Locale
@@ -222,7 +222,7 @@ fun IndustryScreen(vm: AppViewModel, code: String) {
     val toggleFollow = {
         val now = vm.toggleIndustryFollow(code, name)
         haptic(now)
-        if (now && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+        if (now && Notifier.needsPermission(context)) {
             notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
         scope.launch {

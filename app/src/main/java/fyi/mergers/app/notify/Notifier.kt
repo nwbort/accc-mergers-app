@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 import fyi.mergers.app.MainActivity
@@ -49,8 +50,16 @@ object Notifier {
     }
 
     fun canPost(context: Context) =
-        context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED &&
-            NotificationManagerCompat.from(context).areNotificationsEnabled()
+        !needsPermission(context) && NotificationManagerCompat.from(context).areNotificationsEnabled()
+
+    /**
+     * Whether the app still has to ask before it may post. Only Android 13 and
+     * later has the permission: earlier, notifications are allowed unless
+     * turned off in settings, and asking for it is refused at once.
+     */
+    fun needsPermission(context: Context) =
+        Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
 
     /** Opens the merger in the app (the activity handles mergers.fyi links). */
     private fun open(context: Context, id: String): PendingIntent = openUrl(context, mergerPageUrl(id))

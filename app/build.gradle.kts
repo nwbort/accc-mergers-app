@@ -64,8 +64,11 @@ android {
 
     defaultConfig {
         applicationId = "fyi.mergers.app"
-        // Only the current Android: 17 (API 37).
-        minSdk = 37
+        // Android 12 (API 31) and later: the Coming up widget's list
+        // (RemoteCollectionItems) and the app's own light/dark setting
+        // (UiModeManager.setApplicationNightMode) start there. Anything newer is
+        // checked for in code, and lint fails the release build if it isn't.
+        minSdk = 31
         targetSdk = 37
         versionCode = buildNumber
         versionName = buildVersionName
@@ -100,6 +103,13 @@ android {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
+    }
+
+    lint {
+        // minSdk is below compileSdk, so a call to anything newer has to be
+        // checked for (Build.VERSION.SDK_INT) or it crashes older phones.
+        // Fatal, so the release build's lint check fails on one.
+        fatal += "NewApi"
     }
 
     buildFeatures {

@@ -1,7 +1,6 @@
 package fyi.mergers.app.ui
 
 import android.Manifest
-import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -19,6 +18,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import fyi.mergers.app.notify.Notifier
 
 /**
  * A well-formed merger id the register doesn't have (yet). A party or its
@@ -56,7 +56,7 @@ fun NotOnRegister(vm: AppViewModel, id: String, followed: Boolean, modifier: Mod
             } else {
                 Button(onClick = {
                     haptic(vm.toggleFollow(id))
-                    if (context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                    if (Notifier.needsPermission(context)) {
                         notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }) { Text("Follow anyway") }
