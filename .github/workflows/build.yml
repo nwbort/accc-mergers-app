@@ -3,6 +3,11 @@ name: Build APK
 on:
   push:
   workflow_dispatch:
+    inputs:
+      build_aab:
+        description: "Also build the app bundle (.aab) for Google Play"
+        type: boolean
+        default: false
 
 concurrency:
   group: build-${{ github.ref }}
@@ -87,15 +92,32 @@ jobs:
       # The unit tests run in their own job, alongside this one: R8 is the
       # slow part here, and it no longer shares the runner's 4 cores with
       # Robolectric, so the emulator job gets its APK sooner.
-      - name: Build the release APK
-        run: ./gradlew assembleRelease --stacktrace
+      # The APK is for installing from the Releases page; the app bundle
+      # (AAB) is what Google Play takes. The bundle is built only for a
+      # release (a push to main) or when a manual run asks for it, so other
+      # branches stay at the APK. Both come from the same R8 run and are
+      # signed with the same key, which Play treats as the upload key.
+      - name: Build the release APK (and app bundle)
+        env:
+          BUILD_AAB: ${{ github.ref == 'refs/heads/main' || inputs.build_aab == true }}
+        run: |
+          echo "BUILD_AAB=${BUILD_AAB}" >> "$GITHUB_ENV"
+          if [ "$BUILD_AAB" = true ]; then
+            ./gradlew assembleRelease bundleRelease --stacktrace
+          else
+            ./gradlew assembleRelease --stacktrace
+          fi
 
-      - name: Name the APK after its version
+      - name: Name the APK (and bundle) after its version
         id: apk
         run: |
           version="${VERSION_NAME}"
           mkdir -p dist
           cp app/build/outputs/apk/release/app-release.apk "dist/mergers-fyi-${version}.apk"
+          if [ "$BUILD_AAB" = true ]; then
+            mkdir -p bundle
+            cp app/build/outputs/bundle/release/app-release.aab "bundle/mergers-fyi-${version}.aab"
+          fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
       - name: Upload APK artifact
@@ -104,6 +126,16 @@ jobs:
           name: mergers-fyi-${{ steps.apk.outputs.version }}
           path: dist/
           retention-days: 7
+
+      # Its own artifact, so the emulator job doesn't download it and the file
+      # for Play Console is one click away on the run's page.
+      - name: Upload app bundle artifact
+        if: env.BUILD_AAB == 'true'
+        uses: actions/upload-artifact@v7
+        with:
+          name: mergers-fyi-${{ steps.apk.outputs.version }}-aab
+          path: bundle/
+          retention-days: 30
 
       - name: Upload build reports on failure
         if: failure()
@@ -216,8 +248,9 @@ jobs:
           if-no-files-found: ignore
 
   # A release per main build is the easy way onto the phone: open the repo's
-  # Releases page in the phone's browser and tap the .apk. Other branches
-  # stop at the APK artifact.
+  # Releases page in the phone's browser and tap the .apk. The .aab beside it
+  # is for uploading to Google Play. Other branches stop at the APK artifact
+  # (and the bundle's, on a manual run with build_aab).
   publish:
     needs: [build, test, launch]
     if: github.ref == 'refs/heads/main'
@@ -234,16 +267,25 @@ jobs:
           name: mergers-fyi-${{ needs.build.outputs.version }}
           path: dist/
 
+      - name: Download app bundle
+        uses: actions/download-artifact@v8
+        with:
+          name: mergers-fyi-${{ needs.build.outputs.version }}-aab
+          path: dist/
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION: ${{ needs.build.outputs.version }}
         run: |
           subject="$(git log -1 --pretty=%s)"
-          gh release create "v${VERSION}" "dist/mergers-fyi-${VERSION}.apk" \
+          gh release create "v${VERSION}" \
+            "dist/mergers-fyi-${VERSION}.apk" "dist/mergers-fyi-${VERSION}.aab" \
             --target "$GITHUB_SHA" \
             --title "mergers.fyi ${VERSION}" \
-            --notes "Built from \`main\` at ${GITHUB_SHA::7}: ${subject}"
+            --notes "Built from \`main\` at ${GITHUB_SHA::7}: ${subject}
+
+          Install the \`.apk\` on a phone. The \`.aab\` is the app bundle for Google Play."
 
       # Keep the Releases page short: the ten newest builds.
       - name: Prune old releases
