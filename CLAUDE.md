@@ -176,9 +176,10 @@ before pushing.
 
 The APK the user installs comes from GitHub Actions: every push runs
 `.github/workflows/build.yml`. Its `build` job builds the release APK and
-uploads it as an artifact, the `test` job runs the unit tests alongside it, and
+the app bundle for Google Play (`bundleRelease`, same key) and uploads each as
+its own artifact, the `test` job runs the unit tests alongside it, and
 `launch` opens the APK on an API 37 emulator as soon as it's built. Pushes to
-`main` also publish it as a GitHub release once all three pass. After pushing, check that
+`main` also publish both as a GitHub release once all three pass. After pushing, check that
 workflow run and fix it if it's red.
 
 Building locally before pushing is fine
