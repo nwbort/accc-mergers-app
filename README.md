@@ -32,7 +32,9 @@ Every push to `main` builds, tests, launches the APK on an emulator and
 publishes it as a [release](../../releases). Open the Releases page on the
 phone and tap the `.apk`. The release also carries the `.aab`, the app
 bundle to upload to Google Play, signed with the same key. Other branches stop
-at an APK artifact and an app bundle artifact on the workflow run.
+at an APK artifact on the workflow run; to get a bundle from one, run the
+workflow by hand (Actions → Build APK → Run workflow) with "Also build the app
+bundle" ticked.
 
 ## Signing
 
