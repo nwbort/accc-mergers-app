@@ -26,8 +26,9 @@ fun mergerPageUrl(id: String) = "$SITE/mergers/$id"
 fun documentUrl(urlGh: String?, url: String?): String? {
     if (!urlGh.isNullOrBlank()) {
         // The mirror's paths carry raw spaces and the like; encode each segment.
+        // (The Charset overload is Android 13's; the name works from 1.)
         val path = urlGh.split('/').joinToString("/") { seg ->
-            URLEncoder.encode(seg, Charsets.UTF_8).replace("+", "%20")
+            URLEncoder.encode(seg, "UTF-8").replace("+", "%20")
         }
         return "$SITE$path?raw=1"
     }
