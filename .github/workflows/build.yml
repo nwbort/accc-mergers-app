@@ -92,20 +92,21 @@ jobs:
       # The unit tests run in their own job, alongside this one: R8 is the
       # slow part here, and it no longer shares the runner's 4 cores with
       # Robolectric, so the emulator job gets its APK sooner.
-      # The APK is for installing from the Releases page; the app bundle
-      # (AAB) is what Google Play takes. The bundle is built only for a
-      # release (a push to main) or when a manual run asks for it, so other
-      # branches stay at the APK. Both come from the same R8 run and are
-      # signed with the same key, which Play treats as the upload key.
-      - name: Build the release APK (and app bundle)
+      # The APK is the dev copy (fyi.mergers.app.dev, the `dev` build type),
+      # for installing from the Releases page beside the Play one; the app
+      # bundle (AAB) is fyi.mergers.app, what Google Play takes. The bundle is
+      # built only for a release (a push to main) or when a manual run asks
+      # for it, so other branches stay at the APK. Both are signed with the
+      # same key, which Play treats as the upload key.
+      - name: Build the dev APK (and app bundle)
         env:
           BUILD_AAB: ${{ github.ref == 'refs/heads/main' || inputs.build_aab == true }}
         run: |
           echo "BUILD_AAB=${BUILD_AAB}" >> "$GITHUB_ENV"
           if [ "$BUILD_AAB" = true ]; then
-            ./gradlew assembleRelease bundleRelease --stacktrace
+            ./gradlew assembleDev bundleRelease --stacktrace
           else
-            ./gradlew assembleRelease --stacktrace
+            ./gradlew assembleDev --stacktrace
           fi
 
       - name: Name the APK (and bundle) after its version
@@ -113,7 +114,7 @@ jobs:
         run: |
           version="${VERSION_NAME}"
           mkdir -p dist
-          cp app/build/outputs/apk/release/app-release.apk "dist/mergers-fyi-${version}.apk"
+          cp app/build/outputs/apk/dev/app-dev.apk "dist/mergers-fyi-${version}.apk"
           if [ "$BUILD_AAB" = true ]; then
             mkdir -p bundle
             cp app/build/outputs/bundle/release/app-release.aab "bundle/mergers-fyi-${version}.aab"
@@ -190,7 +191,7 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
-  # The release APK, after R8, opened on a real Android emulator at both ends
+  # The dev APK, the release build after R8, opened on a real Android emulator at both ends
   # of the versions it supports. It starts as soon as the APK is built,
   # without waiting for the unit tests. Nothing is published unless the tests
   # pass and the app starts and stays up on both.
@@ -236,7 +237,7 @@ jobs:
           sudo udevadm trigger --name-match=kvm
 
       - name: Launch on the emulator
-        run: .github/scripts/smoke-test.sh "$IMAGE" dist/mergers-fyi-${{ needs.build.outputs.version }}.apk launch/
+        run: .github/scripts/smoke-test.sh "$IMAGE" dist/mergers-fyi-${{ needs.build.outputs.version }}.apk launch/ fyi.mergers.app.dev
 
       - name: Upload screenshot and logcat
         if: always()
@@ -285,7 +286,7 @@ jobs:
             --title "mergers.fyi ${VERSION}" \
             --notes "Built from \`main\` at ${GITHUB_SHA::7}: ${subject}
 
-          Install the \`.apk\` on a phone. The \`.aab\` is the app bundle for Google Play."
+          Install the \`.apk\` on a phone: it's the dev copy, \"mergers.fyi dev\", which sits beside the Play one. The \`.aab\` is the app bundle for Google Play."
 
       # Keep the Releases page short: the ten newest builds.
       - name: Prune old releases

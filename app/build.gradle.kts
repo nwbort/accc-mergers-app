@@ -38,7 +38,13 @@ val robolectricJars = tasks.register<Sync>("robolectricJars") {
 // every build without the file, this reads the few values Firebase needs into
 // the string resources that plugin would have written. Without the file the
 // app builds as before and falls back to checking every couple of hours.
-val firebaseConfig: Map<String, String> = rootProject.file("app/google-services.json")
+//
+// Each build type takes the file's client for its own application id
+// (fyi.mergers.app.dev for the dev copy), falling back to fyi.mergers.app's,
+// then to the first: a client only appears once that id is added as an
+// Android app in the Firebase project.
+val appId = "fyi.mergers.app"
+fun firebaseConfigFor(applicationId: String): Map<String, String> = rootProject.file("app/google-services.json")
     .takeIf { it.isFile }
     ?.let { file ->
         val json = groovy.json.JsonSlurper().parse(file) as Map<*, *>
@@ -46,7 +52,9 @@ val firebaseConfig: Map<String, String> = rootProject.file("app/google-services.
         val clients = (json["client"] as List<*>).map { it as Map<*, *> }
         fun packageOf(c: Map<*, *>) =
             ((c["client_info"] as Map<*, *>)["android_client_info"] as Map<*, *>)["package_name"]
-        val client = clients.firstOrNull { packageOf(it) == "fyi.mergers.app" } ?: clients.first()
+        val client = clients.firstOrNull { packageOf(it) == applicationId }
+            ?: clients.firstOrNull { packageOf(it) == appId }
+            ?: clients.first()
         val apiKey = ((client["api_key"] as List<*>).first() as Map<*, *>)["current_key"] as String
         buildMap {
             put("google_app_id", (client["client_info"] as Map<*, *>)["mobilesdk_app_id"] as String)
@@ -59,11 +67,11 @@ val firebaseConfig: Map<String, String> = rootProject.file("app/google-services.
     .orEmpty()
 
 android {
-    namespace = "fyi.mergers.app"
+    namespace = appId
     compileSdk = 37
 
     defaultConfig {
-        applicationId = "fyi.mergers.app"
+        applicationId = appId
         // Android 12 (API 31) and later: the Coming up widget's list
         // (RemoteCollectionItems) and the app's own light/dark setting
         // (UiModeManager.setApplicationNightMode) start there. Anything newer is
@@ -72,7 +80,6 @@ android {
         targetSdk = 37
         versionCode = buildNumber
         versionName = buildVersionName
-        firebaseConfig.forEach { (name, value) -> resValue("string", name, value) }
     }
 
     signingConfigs {
@@ -91,12 +98,23 @@ android {
         debug {
             signingConfig = signing
             applicationIdSuffix = ".debug"
+            firebaseConfigFor("$appId.debug").forEach { (name, value) -> resValue("string", name, value) }
         }
+        // What Google Play gets, as the bundle (bundleRelease): fyi.mergers.app.
         release {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = signing
+            firebaseConfigFor(appId).forEach { (name, value) -> resValue("string", name, value) }
+        }
+        // The sideloaded APK from GitHub (assembleDev): the release build under
+        // its own id, so it installs beside the Play copy. src/dev/res names it
+        // "mergers.fyi dev" and gives it a red, upside-down launcher icon.
+        create("dev") {
+            initWith(getByName("release"))
+            applicationIdSuffix = ".dev"
+            firebaseConfigFor("$appId.dev").forEach { (name, value) -> resValue("string", name, value) }
         }
     }
 

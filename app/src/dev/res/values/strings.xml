@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The dev copy (the sideloaded APK) names itself apart from the Play one. -->
+<resources>
+    <string name="app_name">mergers.fyi dev</string>
+</resources>
