@@ -129,7 +129,7 @@ jobs:
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
           certs="$("$apksigner" verify --print-certs "dist/mergers-fyi-${VERSION_NAME}.apk" 2>&1)" || true
           sha="$(printf '%s\n' "$certs" \
-            | sed -n 's/^Signer #1 certificate SHA-256 digest: *//p' | head -1 \
+            | sed -n 's/^.*Signer.*certificate SHA-256 digest: *//p' | head -1 \
             | tr -d ' :' | sed 's/../&:/g; s/:$//' | tr a-f A-F)"
           if [ -z "$sha" ]; then printf '%s\n' "$certs"; echo "::warning::Couldn't read the signing certificate"; fi
           echo "Signing certificate SHA-256: ${sha}"
