@@ -125,10 +125,13 @@ jobs:
       # key and the site's assetlinks.json name, so each run prints it.
       - name: Show the signing certificate
         run: |
+          set -o pipefail
           apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
-          sha="$("$apksigner" verify --print-certs "dist/mergers-fyi-${VERSION_NAME}.apk" \
-            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' \
-            | sed 's/../&:/g; s/:$//' | tr a-f A-F)"
+          certs="$("$apksigner" verify --print-certs "dist/mergers-fyi-${VERSION_NAME}.apk" 2>&1)" || true
+          sha="$(printf '%s\n' "$certs" \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: *//p' | head -1 \
+            | tr -d ' :' | sed 's/../&:/g; s/:$//' | tr a-f A-F)"
+          if [ -z "$sha" ]; then printf '%s\n' "$certs"; echo "::warning::Couldn't read the signing certificate"; fi
           echo "Signing certificate SHA-256: ${sha}"
           echo "Signing certificate SHA-256: \`${sha}\`" >> "$GITHUB_STEP_SUMMARY"
 
