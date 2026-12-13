@@ -121,6 +121,17 @@ jobs:
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
+      # The certificate's SHA-256 is public, and it's what Google Play's upload
+      # key and the site's assetlinks.json name, so each run prints it.
+      - name: Show the signing certificate
+        run: |
+          apksigner="$(ls -d "$ANDROID_HOME"/build-tools/*/ | sort -V | tail -1)apksigner"
+          sha="$("$apksigner" verify --print-certs "dist/mergers-fyi-${VERSION_NAME}.apk" \
+            | sed -n 's/^Signer #1 certificate SHA-256 digest: //p' \
+            | sed 's/../&:/g; s/:$//' | tr a-f A-F)"
+          echo "Signing certificate SHA-256: ${sha}"
+          echo "Signing certificate SHA-256: \`${sha}\`" >> "$GITHUB_STEP_SUMMARY"
+
       - name: Upload APK artifact
         uses: actions/upload-artifact@v7
         with:
