@@ -30,7 +30,9 @@ Navigation 3, WorkManager, DataStore and kotlinx.serialization.
 
 Every push to `main` builds, tests, launches the APK on an emulator and
 publishes it as a [release](../../releases). Open the Releases page on the
-phone and tap the `.apk`. The release also carries the `.aab`, the app
+phone and tap the `.apk`. That's the dev copy: "mergers.fyi dev"
+(`fyi.mergers.app.dev`), with a red, upside-down icon, so it installs beside
+the Play one (`fyi.mergers.app`). The release also carries the `.aab`, the app
 bundle to upload to Google Play, signed with the same key. Other branches stop
 at an APK artifact on the workflow run; to get a bundle from one, run the
 workflow by hand (Actions → Build APK → Run workflow) with "Also build the app
@@ -62,6 +64,11 @@ whose `docs/android-push.md` has the one-off Firebase setup. For this repo:
 | Where | What |
 |---|---|
 | `app/google-services.json`, or the `GOOGLE_SERVICES_JSON` secret | the Firebase project's Android config (not secret: it's inside every APK) |
+
+Each build takes the file's client for its own id. For push on the dev copy,
+add `fyi.mergers.app.dev` as a second Android app in the Firebase project and
+replace the file (or the secret) with the one Firebase then offers, which holds
+both; until then the dev copy borrows `fyi.mergers.app`'s client.
 
 Without it the app builds and works as before, checking on its schedule.
 

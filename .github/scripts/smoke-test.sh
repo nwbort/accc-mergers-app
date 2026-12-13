@@ -4,13 +4,16 @@
 # Robolectric runs the debug build on the JVM; this is the release APK, after
 # R8, on real Android. Leaves a screenshot and the logcat in the output dir.
 #
-# Usage: smoke-test.sh <system image> <apk> <output dir>
-#   e.g. smoke-test.sh "system-images;android-37.0;google_apis;x86_64" app.apk out/
+# Usage: smoke-test.sh <system image> <apk> <output dir> [package]
+#   e.g. smoke-test.sh "system-images;android-37.0;google_apis;x86_64" app.apk out/ fyi.mergers.app.dev
 set -euo pipefail
 image="$1"
 apk="$2"
 out="$3"
-pkg=fyi.mergers.app
+# The application id: fyi.mergers.app.dev for the sideloaded dev copy.
+pkg="${4:-fyi.mergers.app}"
+# The activity's class keeps the code's own package, whatever the id.
+activity=fyi.mergers.app.MainActivity
 mkdir -p "$out"
 
 sdk="${ANDROID_HOME:?}"
@@ -91,7 +94,7 @@ retry "Install" installed
 
 launched() {
   local result
-  result="$(timeout 60 adb shell am start -W -n "$pkg/.MainActivity" 2>&1)"
+  result="$(timeout 60 adb shell am start -W -n "$pkg/$activity" 2>&1)"
   echo "$result"
   ! grep -qE "^Error|Exception" <<<"$result"
 }
