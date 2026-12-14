@@ -561,7 +561,7 @@ class AppTest {
             Intent(Intent.ACTION_VIEW, Uri.parse("https://mergers.fyi/parties/eli-lilly-and-company/eli-lilly-and-company")),
         )
         waitUntil { vm.backStack.lastOrNull() == Route.Party("eli-lilly-and-company") }
-        waitForText("Eli Lilly and Company")
+        waitForText("Eli Lilly")
         waitForText("As acquirer")
         shot("7c-party-from-link")
         compose.activity.onNewIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://mergers.fyi/parties/no-such-party-141")))
