@@ -265,6 +265,13 @@ ignored).
 in `app/src/test/resources/data/` (with "today" pinned to 6 Nov 2026) and
 writes PNGs to `app/build/screenshots/`. Look at them after UI changes.
 
+`PlayScreenshots` draws the Google Play store listing's screenshots the same
+way: a phone set at 1080 × 1920 and a tablet set at 2560 × 1440 (Play wants
+16:9 exactly; `fit` trims or pads to it), into `app/build/play-screenshots/`.
+The `test` job uploads them as the `play-screenshots` artifact, and on `main`
+they're attached to the release as a zip. Debug has no resources of its own,
+so they show the Play copy, not the red dev one.
+
 Accessibility: every `shot()` in `AppTest` and `AdaptiveTest` also runs `checkAccessibility` (`Accessibility.kt`)
 over the merged semantics tree (the screen and any menu over it). Anything
 tappable must have words to read, and a custom action must sit on a node
