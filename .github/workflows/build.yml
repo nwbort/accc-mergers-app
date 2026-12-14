@@ -206,8 +206,7 @@ jobs:
           done
           # TEMP: print the shots so they can be looked at from the log.
           for f in app/build/play-screenshots/*/*.png; do
-            convert "$f" -resize 50% -quality 70 /tmp/shot.jpg
-            echo "BEGIN $f"; base64 -w0 /tmp/shot.jpg; echo; echo "END $f"
+            echo "BEGIN $f"; base64 -w0 "$f"; echo; echo "END $f"
           done
 
       # The Google Play store listing's screenshots (PlayScreenshots): a phone
