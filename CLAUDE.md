@@ -195,7 +195,10 @@ is the sideloaded APK (`assembleDev`); `release` is `fyi.mergers.app`, which
 only goes to Google Play as the bundle (`bundleRelease`). They install side by
 side. A change to the launcher mark (`drawable/ic_launcher_foreground.xml`)
 goes in `src/dev/res` too. Each build type reads its own Firebase client
-(`firebaseConfigFor`), falling back to `fyi.mergers.app`'s.
+(`firebaseConfigFor`), falling back to `fyi.mergers.app`'s. The release build
+type sets `ndk { debugSymbolLevel = "FULL" }`, so the bundle carries the
+AndroidX native libraries' symbols for Play, and the `build` job checks
+they're there.
 
 Building locally before pushing is fine
 (`./gradlew testDebugUnitTest assembleRelease`, JDK 21 + Android SDK), but

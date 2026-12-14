@@ -121,6 +121,18 @@ jobs:
           fi
           echo "version=${version}" >> "$GITHUB_OUTPUT"
 
+      # Play warns about a bundle with native code and no debug symbols, so
+      # check they made it in (the release build type's debugSymbolLevel).
+      - name: Check the bundle carries native debug symbols
+        if: env.BUILD_AAB == 'true'
+        run: |
+          symbols="$(unzip -l "bundle/mergers-fyi-${VERSION_NAME}.aab" | grep 'BUNDLE-METADATA/com.android.tools.build.debugsymbols/' || true)"
+          if [ -z "$symbols" ]; then
+            echo "::error::The app bundle has no native debug symbols"
+            exit 1
+          fi
+          printf '%s\n' "$symbols"
+
       # The certificate's SHA-256 is public, and it's what Google Play's upload
       # key and the site's assetlinks.json name, so each run prints it.
       - name: Show the signing certificate
