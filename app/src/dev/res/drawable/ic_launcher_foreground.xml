@@ -1,7 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!-- The dev copy's launcher mark: the site's mark (src/main's) turned upside
-     down, about its own middle (x 54, y 56), so it stays in the same place in
-     the adaptive icon's 66dp safe zone. Keep the paths in step with src/main. -->
+     down about the icon's centre (54, 54), so it is the Play icon's mark seen
+     upside down. The mark's own middle is y 56, 2dp below centre, which
+     balances its two upper dots; turning it about that middle instead would
+     leave both lower dots that low and the mark would look sunk in the
+     circle. Keep the paths in step with src/main. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
@@ -9,7 +12,7 @@
     android:viewportHeight="108">
     <group
         android:pivotX="54"
-        android:pivotY="56"
+        android:pivotY="54"
         android:rotation="180">
         <path
             android:strokeColor="#FFFFFF"
