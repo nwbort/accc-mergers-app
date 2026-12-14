@@ -52,6 +52,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import fyi.mergers.app.data.displayNames
+import fyi.mergers.app.data.displayParties
+import fyi.mergers.app.data.PartyName
+import fyi.mergers.app.data.PartyShardFile
+import fyi.mergers.app.data.PartyShards
 import fyi.mergers.app.data.PartyPage
 import fyi.mergers.app.data.Party
 import fyi.mergers.app.notify.Notifier
@@ -229,6 +233,56 @@ class LogicTest {
         }
     }
 
+    @Serializable
+    private data class ShardCases(val shard_count: Int, val cases: List<ShardCase>)
+
+    @Serializable
+    private data class ShardCase(val id: String, val shard: Int, val file: String)
+
+    /**
+     * The site's golden fixture (accc-mergers: fixtures/shard-cases.json),
+     * which pins the party shard hash in its JS and Python. If this fails, the
+     * app is asking for the wrong file and every party comes up not found.
+     */
+    @Test
+    fun party_files_are_found_as_the_site_finds_them() {
+        val text = Fixtures::class.java.classLoader!!.getResource("fixtures/shard-cases.json")!!.readText()
+        val fixture = MergersJson.decodeFromString(ShardCases.serializer(), text)
+        assertEquals(PartyShards.COUNT, fixture.shard_count)
+        assertTrue(fixture.cases.size > 10)
+        fixture.cases.forEach { c ->
+            assertEquals(c.id, c.shard, PartyShards.shard(c.id))
+            assertEquals(c.id, "parties/${c.file}", PartyShards.path(c.id))
+        }
+
+        // And each party in the snapshot's shards is in the file the rule names.
+        listOf("9d", "52").forEach { n ->
+            val file = MergersJson.decodeFromString(PartyShardFile.serializer(), Fixtures.read("parties/shard-$n.json")!!)
+            assertTrue(file.parties.isNotEmpty())
+            file.parties.keys.forEach { id -> assertEquals(id, "parties/shard-$n.json", PartyShards.path(id)) }
+        }
+    }
+
+    @Test
+    fun a_party_lists_its_mergers_by_role() {
+        val file = MergersJson.decodeFromString(PartyShardFile.serializer(), Fixtures.read("parties/shard-9d.json")!!)
+        val coles = file.parties.getValue("coles")
+        assertEquals("Coles Group", coles.canonical_name)
+        assertEquals(listOf("As acquirer"), coles.mergers.byRole.map { it.first })
+        assertEquals(coles.merger_count, coles.mergers.acquirer.size)
+        assertTrue(coles.mergers.acquirer.any { it.merger_id == "MN-01068" })
+        // Its other names once each, not its own, whatever their case.
+        val others = coles.otherNames
+        assertEquals(others.map { it.lowercase() }.distinct(), others.map { it.lowercase() })
+        assertTrue(others.none { it.equals("Coles Group", ignoreCase = true) })
+        assertTrue("COLES SUPERMARKETS AUSTRALIA PTY LTD" in others)
+
+        // A merger's page links each party that has a page, once per tidied name.
+        val m = MergersJson.decodeFromString(MergerDetail.serializer(), Fixtures.read("mergers/MN-65005.json")!!)
+        assertEquals(listOf(PartyName("RAC", "rac")), (m.targets + m.other_parties).displayParties())
+        assertEquals(listOf(PartyName("ABP", null)), listOf(Party("ABP"), Party("abp")).displayParties())
+    }
+
     private fun division(stem: String): IndustryDivisionFile =
         MergersJson.decodeFromString(IndustryDivisionFile.serializer(), Fixtures.read("industries/$stem.json")!!)
 
@@ -347,7 +401,12 @@ class LogicTest {
         assertEquals(SiteLink.Digest(), SiteLink.from("https://mergers.fyi/digest"))
         assertEquals(SiteLink.Digest("mergers-referred"), SiteLink.from("https://mergers.fyi/digest?utm_source=email#mergers-referred"))
         assertNull(SiteLink.from("https://mergers.fyi/phase-2"))
-        assertNull(SiteLink.from("https://mergers.fyi/parties/abc"))
+        // A party, with or without its slug; the list of parties is the browser's.
+        assertEquals(SiteLink.Party("coles"), SiteLink.from("https://mergers.fyi/parties/coles/coles-group"))
+        assertEquals(SiteLink.Party("eli-lilly-and-company"), SiteLink.from("https://mergers.fyi/parties/Eli-Lilly-and-Company/"))
+        assertNull(SiteLink.from("https://mergers.fyi/parties"))
+        assertNull(SiteLink.from("https://mergers.fyi/parties/coles/coles-group/more"))
+        assertNull(SiteLink.from("https://mergers.fyi/parties/caf%C3%A9"))
         assertNull(SiteLink.from("https://mergers.fyi.example.com/mergers/MN-01016"))
         assertNull(SiteLink.from(null))
     }

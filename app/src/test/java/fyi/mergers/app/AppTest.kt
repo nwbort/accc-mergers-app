@@ -420,6 +420,23 @@ class AppTest {
         waitForText("Tribunal hearing")
         shot("4-detail-appeal")
 
+        // Its acquirer has a page of its own on the site: the name opens it,
+        // every merger Coles has been named in, by the part it played.
+        compose.onNodeWithTag("detail").performScrollToNode(hasText("Coles Group"))
+        compose.onNodeWithText("Coles Group").performClick()
+        waitUntil { vm.backStack.lastOrNull() == Route.Party("coles") }
+        waitForText("As acquirer")
+        waitForText("Also filed as", substring = true)
+        shot("4a-party")
+        // A merger from the list opens over it, and back returns to the party.
+        compose.onNodeWithTag("party").performScrollToNode(hasText("Coles – supermarket and liquor site in Kalgoorlie, WA"))
+        compose.onAllNodesWithText("Coles – supermarket and liquor site in Kalgoorlie, WA").onFirst().performClick()
+        waitUntil { vm.backStack.lastOrNull() == Route.Merger("MN-01068") && vm.backStack.size == 4 }
+        back()
+        waitForText("As acquirer")
+        back()
+        waitUntil { vm.backStack.lastOrNull() == Route.Merger("MN-01068") }
+
         // Following a declined waiver also follows the notification it was
         // re-filed as, once the follow list is next brought up to date.
         compose.runOnUiThread { vm.openMerger("WA-01087") }
@@ -536,6 +553,21 @@ class AppTest {
         val handedOn = shadowOf(compose.activity).nextStartedActivity
         assertEquals(Intent.ACTION_VIEW, handedOn.action)
         assertEquals(phase2, handedOn.dataString)
+        waitForText("Asahi – Warehouse site on Tilburn Rd, Deer Park (Vic)")
+
+        // A party's page on the site opens its screen here; one the site
+        // doesn't have (renamed, say) says so rather than showing nothing.
+        compose.activity.onNewIntent(
+            Intent(Intent.ACTION_VIEW, Uri.parse("https://mergers.fyi/parties/eli-lilly-and-company/eli-lilly-and-company")),
+        )
+        waitUntil { vm.backStack.lastOrNull() == Route.Party("eli-lilly-and-company") }
+        waitForText("Eli Lilly and Company")
+        waitForText("As acquirer")
+        shot("7c-party-from-link")
+        compose.activity.onNewIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://mergers.fyi/parties/no-such-party-141")))
+        waitForText("Party not found", substring = true)
+        shot("7d-party-not-found")
+        back(); back()
         waitForText("Asahi – Warehouse site on Tilburn Rd, Deer Park (Vic)")
 
         // A number someone knows before the register has it (a waiver appears

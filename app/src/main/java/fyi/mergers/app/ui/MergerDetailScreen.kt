@@ -98,13 +98,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fyi.mergers.app.data.Dates
 import fyi.mergers.app.data.MergerDetail
-import fyi.mergers.app.data.displayNames
+import fyi.mergers.app.data.displayParties
 import fyi.mergers.app.data.MergerEvent
 import fyi.mergers.app.data.MergerIds
 import fyi.mergers.app.data.Reasons
@@ -334,7 +335,7 @@ private fun Detail(vm: AppViewModel, m: MergerDetail, listState: LazyListState) 
             }
         }
 
-        item { Parties(m) }
+        item { Parties(m, onParty = vm::openParty) }
 
         if (m.anzsic_codes.isNotEmpty()) {
             item {
@@ -648,7 +649,7 @@ private fun MoreToggle(expanded: Boolean, more: String, color: Color = MaterialT
 }
 
 @Composable
-private fun Parties(m: MergerDetail) {
+private fun Parties(m: MergerDetail, onParty: (String) -> Unit) {
     val groups = listOf("Acquirers" to m.acquirers, "Targets" to m.targets, "Other parties" to m.other_parties)
         .filter { it.second.isNotEmpty() }
     if (groups.isEmpty()) return
@@ -657,20 +658,37 @@ private fun Parties(m: MergerDetail) {
         groups.forEach { (label, parties) ->
             Column {
                 Text(label, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                parties.displayNames().forEach { PartyLine(it) }
+                parties.displayParties().forEach { p ->
+                    PartyLine(p.name, onClick = p.pageId?.let { id -> { onParty(id) } })
+                }
             }
         }
     }
 }
 
 /**
- * A party by name. The register's identifier isn't shown: for a foreign
- * company it can be a long description ("Netherlands Chamber of Commerce
- * Business Register Number …") that squeezed the name to a letter a line.
+ * A party by name, a link to its page where the site has one (the site's
+ * MergerDetail links the same ones). The register's identifier isn't shown:
+ * for a foreign company it can be a long description ("Netherlands Chamber
+ * of Commerce Business Register Number …") that squeezed the name to a
+ * letter a line.
  */
 @Composable
-private fun PartyLine(name: String) {
-    Text(name, style = MaterialTheme.typography.bodyMedium)
+private fun PartyLine(name: String, onClick: (() -> Unit)?) {
+    if (onClick == null) {
+        Text(name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(vertical = 2.dp))
+        return
+    }
+    Text(
+        name,
+        style = MaterialTheme.typography.bodyMedium,
+        color = MaterialTheme.colorScheme.primary,
+        fontWeight = FontWeight.Medium,
+        modifier = Modifier
+            .clip(RoundedCornerShape(6.dp))
+            .clickable(role = Role.Button, onClickLabel = "Open party", onClick = onClick)
+            .padding(vertical = 2.dp),
+    )
 }
 
 @OptIn(ExperimentalLayoutApi::class)

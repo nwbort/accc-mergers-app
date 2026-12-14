@@ -15,6 +15,7 @@ import fyi.mergers.app.data.IndustryIndex
 import fyi.mergers.app.data.Loaded
 import fyi.mergers.app.data.MergerDetail
 import fyi.mergers.app.data.MergerSummary
+import fyi.mergers.app.data.PartyShardFile
 import fyi.mergers.app.data.PhaseFilter
 import fyi.mergers.app.data.SignupResult
 import fyi.mergers.app.data.SortOrder
@@ -46,6 +47,7 @@ sealed interface Route {
     data class Merger(val id: String) : Route
     data object Industries : Route
     data class Industry(val code: String) : Route
+    data class Party(val id: String) : Route
     data object Search : Route
     data object Settings : Route
     data object Digest : Route
@@ -213,6 +215,8 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     fun openIndustries() = goTo(Route.Industries)
 
     fun openIndustry(code: String) = goTo(Route.Industry(code))
+
+    fun openParty(id: String) = goTo(Route.Party(id))
 
     /**
      * Back to [route] if it's already open further down (a breadcrumb up to an
@@ -385,6 +389,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     /** The division file [code]'s node is in. */
     fun division(code: String): StateFlow<Loaded<IndustryDivisionFile>> = repo.division(code)
+
+    // ---- parties ----------------------------------------------------------------
+
+    /** The shard file party [id]'s record is in. */
+    fun partyShard(id: String): StateFlow<Loaded<PartyShardFile>> = repo.partyShard(id)
+
+    fun loadParty(id: String) {
+        viewModelScope.launch { repo.refreshParty(id) }
+    }
 
     fun loadIndustry(code: String) {
         viewModelScope.launch {

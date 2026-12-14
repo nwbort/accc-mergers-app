@@ -44,7 +44,8 @@
                 <category android:name="android.intent.category.DEFAULT" />
             </intent-filter>
             <!-- The site's pages open here: the dashboard, the merger list, a merger,
-                 the industries and an industry. Verified against
+                 the industries, an industry and a party (not the list of
+                 parties, which has no screen here). Verified against
                  https://mergers.fyi/.well-known/assetlinks.json (the site's
                  frontend/public/.well-known/), which names the release key, so
                  they open without asking. www only redirects to the bare domain,
@@ -62,6 +63,7 @@
                 <data android:path="/mergers" />
                 <data android:pathPrefix="/mergers/" />
                 <data android:pathPrefix="/industries" />
+                <data android:pathPrefix="/parties/" />
                 <data android:path="/digest" />
                 <!-- A matter's documents live under its page's path
                      (/mergers/MN-01016/notice.pdf): those are the browser's. -->

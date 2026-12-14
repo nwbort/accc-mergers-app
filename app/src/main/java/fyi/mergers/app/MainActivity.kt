@@ -63,6 +63,7 @@ class MainActivity : ComponentActivity() {
         when (val link = SiteLink.from(url)) {
             is SiteLink.Merger -> vm.openMerger(link.id)
             is SiteLink.Industry -> vm.openIndustry(link.code)
+            is SiteLink.Party -> vm.openParty(link.id)
             SiteLink.Industries -> vm.openIndustries()
             SiteLink.Mergers -> vm.selectTab(Route.Mergers)
             SiteLink.Dashboard -> vm.selectTab(Route.Dashboard)
