@@ -204,10 +204,6 @@ jobs:
               *) echo "::error::$f is $size"; exit 1 ;;
             esac
           done
-          # TEMP: print the shots so they can be looked at from the log.
-          for f in app/build/play-screenshots/*/*.png; do
-            echo "BEGIN $f"; base64 -w0 "$f"; echo; echo "END $f"
-          done
 
       # The Google Play store listing's screenshots (PlayScreenshots): a phone
       # set at 1080 x 1920 and a tablet set at 2560 x 1440. On main they're
