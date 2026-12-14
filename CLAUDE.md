@@ -153,6 +153,13 @@ is kept in plain preferences and handed to `UiModeManager.setApplicationNightMod
 too, so the window and status bar follow it. In Compose, use `isDarkTheme()`,
 not `isSystemInDarkTheme()`, which ignores the setting.
 
+Feedback (`Feedback.kt`): Settings' About has "Send feedback", which opens
+the mail app (`ACTION_SENDTO`, `mailto:`) on a message to
+`android@mergers.fyi` (forwarded by Cloudflare Email Routing), with the app's
+id, version and the phone's model and Android version under the space to
+write. With no mail app the address is copied. The crash screen's Share
+carries the same address.
+
 Look and feel: Material 3 Expressive. `MergersTheme` is `MaterialExpressiveTheme`
 with `MotionScheme.expressive()` and rounder `Shapes`; `material3` is pinned
 ahead of the Compose BOM (`libs.versions.toml`) because the BOM's 1.4 lacks
