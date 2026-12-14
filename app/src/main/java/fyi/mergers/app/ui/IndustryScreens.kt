@@ -460,7 +460,7 @@ private fun ChildRow(child: IndustryRef, onClick: () -> Unit) {
 }
 
 @Composable
-private fun CountPill(n: Int) {
+internal fun CountPill(n: Int) {
     Text(
         "$n",
         style = MaterialTheme.typography.labelMedium,
@@ -476,7 +476,7 @@ private fun CountPill(n: Int) {
 
 /** A phase group's heading: an accent bar in the phase's colour, its name and a count. */
 @Composable
-private fun GroupHeader(phase: IndustryPhase, count: Int) {
+internal fun GroupHeader(phase: IndustryPhase, count: Int) {
     Row(
         Modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -495,14 +495,14 @@ private fun GroupHeader(phase: IndustryPhase, count: Int) {
 // ---- shared -------------------------------------------------------------------
 
 @Composable
-private fun BackButton(vm: AppViewModel) {
+internal fun BackButton(vm: AppViewModel) {
     IconButton(onClick = { vm.back() }) {
         Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Back")
     }
 }
 
 @Composable
-private fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String) {
+internal fun SearchField(value: String, onChange: (String) -> Unit, placeholder: String) {
     OutlinedTextField(
         value = value,
         onValueChange = onChange,

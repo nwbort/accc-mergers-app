@@ -241,6 +241,7 @@ private fun Screens(vm: AppViewModel, twoPane: Boolean, modifier: Modifier, list
                         entry<Route.Merger>(metadata = ListDetailStrategy.detail()) { key -> Shared { MergerDetailScreen(vm, key.id) } }
                         entry<Route.Industries> { IndustriesScreen(vm) }
                         entry<Route.Industry>(metadata = ListDetailStrategy.list("industry")) { key -> Shared { IndustryScreen(vm, key.code) } }
+                        entry<Route.Party>(metadata = ListDetailStrategy.list("party")) { key -> Shared { PartyScreen(vm, key.id) } }
                         entry<Route.Search>(metadata = ListDetailStrategy.list("search")) { Shared { SearchScreen(vm) } }
                         entry<Route.Settings> { SettingsScreen(vm) }
                         entry<Route.Digest>(metadata = ListDetailStrategy.list("digest")) { DigestScreen(vm) }

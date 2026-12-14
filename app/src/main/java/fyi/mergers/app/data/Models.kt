@@ -32,8 +32,20 @@ data class Party(
  * a company under each of its entities and spellings, and those that share a
  * site page tidy to the same name.
  */
-fun List<Party>.displayNames(): List<String> =
-    map { it.displayName.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
+fun List<Party>.displayNames(): List<String> = displayParties().map { it.name }
+
+/** A party as a merger's page lists it: its name, and its page on the site if it has one. */
+data class PartyName(val name: String, val pageId: String?)
+
+/**
+ * As [displayNames], each with the id of its party page. Of the entities that
+ * tidy to one name, the first with a page gives the link.
+ */
+fun List<Party>.displayParties(): List<PartyName> =
+    map { PartyName(it.displayName.trim(), it.party_page?.id?.trim()?.ifEmpty { null }) }
+        .filter { it.name.isNotEmpty() }
+        .groupBy { it.name.lowercase() }
+        .map { (_, same) -> same.first().copy(pageId = same.firstNotNullOfOrNull { it.pageId }) }
 
 @Serializable
 data class PartyPage(val id: String = "", val name: String = "")

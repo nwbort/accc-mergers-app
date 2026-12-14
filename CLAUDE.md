@@ -47,12 +47,23 @@ and isn't a failure to retry. `fcm.py` messages `merger-{id}` when an id
 first appears, so its usual topic covers it. When it appears, nothing of it
 was marked seen, so its whole history is the news.
 
-Links: the manifest claims mergers.fyi's `/`, `/mergers`, `/mergers/…` and
-`/industries…` (PDFs under them excluded), verified by the site's
+Links: the manifest claims mergers.fyi's `/`, `/mergers`, `/mergers/…`,
+`/industries…` and `/parties/…` (PDFs under them excluded), verified by the site's
 `frontend/public/.well-known/assetlinks.json`, which names the release key's
 SHA-256. `SiteLink.from` maps a link to a screen; one it can't place goes back
 to the browser. `openUrl` always pins a browser package, or a "view on the
 site" would come straight back into the app.
+
+Parties (`ui/PartyScreen.kt`, `Route.Party`) are the site's `PartyDetail`: a
+party's name, the other names it's filed under, its counts, and its mergers by
+role (acquirer, target, other), each grouped by phase as an industry's are. A
+party name on a merger's page opens it where the merger lists a `party_page`,
+as the site links them; `/parties/{id}` links open it too, while `/parties`
+itself has no screen and goes to the browser. Records come from the site's
+`parties/shard-{nn}.json`, 256 files keyed by party id: which one is computed,
+not looked up (`PartyShards`, FNV-1a, a port of the site's `utils/shard.js`
+and `scripts/shard.py`), and `LogicTest` checks it against a copy of the
+site's `fixtures/shard-cases.json`. If the hash changes there, change it here.
 
 Recent events (the dashboard, below Coming up) is the site's
 `RecentEventsTimeline` over `recent-events.json`. Which types it lists and

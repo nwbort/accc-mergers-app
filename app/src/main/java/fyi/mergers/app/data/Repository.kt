@@ -61,6 +61,18 @@ class Repository(private val source: DataSource) {
     private fun divisionFlow(code: String) =
         divisions.getOrPut(IndustryDivisions.stem(code)) { MutableStateFlow(Loaded()) }
 
+    /** One per party shard, shared by every party in it. */
+    private val partyShards = ConcurrentHashMap<String, MutableStateFlow<Loaded<PartyShardFile>>>()
+
+    /** The shard file holding party [id]'s record. */
+    fun partyShard(id: String): StateFlow<Loaded<PartyShardFile>> = partyShardFlow(id).asStateFlow()
+
+    private fun partyShardFlow(id: String) =
+        partyShards.getOrPut(PartyShards.path(id)) { MutableStateFlow(Loaded()) }
+
+    suspend fun refreshParty(id: String) =
+        load(partyShardFlow(id), PartyShards.path(id), PartyShardFile.serializer()) { it }
+
     fun detail(id: String): StateFlow<Loaded<MergerDetail>> = detailFlow(id).asStateFlow()
 
     private fun detailFlow(id: String) = details.getOrPut(id) { MutableStateFlow(Loaded()) }
