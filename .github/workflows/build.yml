@@ -194,6 +194,33 @@ jobs:
           retention-days: 7
           if-no-files-found: ignore
 
+      - name: Check the Play screenshots' sizes
+        run: |
+          for f in app/build/play-screenshots/*/*.png; do
+            size="$(python3 -c 'import struct,sys; d=open(sys.argv[1],"rb").read(24); print("%dx%d" % struct.unpack(">II", d[16:24]))' "$f")"
+            echo "$f: $size"
+            case "$f:$size" in
+              */phone/*:1080x1920|*/tablet/*:2560x1440) ;;
+              *) echo "::error::$f is $size"; exit 1 ;;
+            esac
+          done
+          # TEMP: print the shots so they can be looked at from the log.
+          for f in app/build/play-screenshots/*/*.png; do
+            convert "$f" -resize 50% -quality 70 /tmp/shot.jpg
+            echo "BEGIN $f"; base64 -w0 /tmp/shot.jpg; echo; echo "END $f"
+          done
+
+      # The Google Play store listing's screenshots (PlayScreenshots): a phone
+      # set at 1080 x 1920 and a tablet set at 2560 x 1440. On main they're
+      # also attached to the release.
+      - name: Upload Play screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: play-screenshots
+          path: app/build/play-screenshots/
+          retention-days: 30
+          if-no-files-found: error
+
       - name: Upload test reports on failure
         if: failure()
         uses: actions/upload-artifact@v7
@@ -288,6 +315,17 @@ jobs:
           name: mergers-fyi-${{ needs.build.outputs.version }}-aab
           path: dist/
 
+      - name: Download Play screenshots
+        uses: actions/download-artifact@v8
+        with:
+          name: play-screenshots
+          path: play-screenshots/
+
+      - name: Zip the Play screenshots
+        env:
+          VERSION: ${{ needs.build.outputs.version }}
+        run: cd play-screenshots && zip -qr "../dist/play-screenshots-${VERSION}.zip" .
+
       - name: Publish release
         env:
           GH_TOKEN: ${{ github.token }}
@@ -296,11 +334,12 @@ jobs:
           subject="$(git log -1 --pretty=%s)"
           gh release create "v${VERSION}" \
             "dist/mergers-fyi-${VERSION}.apk" "dist/mergers-fyi-${VERSION}.aab" \
+            "dist/play-screenshots-${VERSION}.zip" \
             --target "$GITHUB_SHA" \
             --title "mergers.fyi ${VERSION}" \
             --notes "Built from \`main\` at ${GITHUB_SHA::7}: ${subject}
 
-          Install the \`.apk\` on a phone: it's the dev copy, \"mergers.fyi dev\", which sits beside the Play one. The \`.aab\` is the app bundle for Google Play."
+          Install the \`.apk\` on a phone: it's the dev copy, \"mergers.fyi dev\", which sits beside the Play one. The \`.aab\` is the app bundle for Google Play, and the \`.zip\` its store listing's screenshots."
 
       # Keep the Releases page short: the ten newest builds.
       - name: Prune old releases
