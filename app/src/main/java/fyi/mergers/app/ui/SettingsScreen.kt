@@ -2,6 +2,7 @@ package fyi.mergers.app.ui
 
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.layout.Column
+import fyi.mergers.app.Feedback
 import fyi.mergers.app.notify.Push
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
@@ -133,6 +134,12 @@ fun SettingsScreen(vm: AppViewModel) {
                 subtitle = "Get the digest in your inbox every Monday morning",
                 trailing = null,
                 onClick = vm::openDigestSignup,
+            )
+            ListRow(
+                title = "Send feedback",
+                subtitle = "Ideas, bugs, anything: email ${Feedback.ADDRESS}",
+                trailing = null,
+                onClick = { Feedback.send(context) },
             )
             ListRow(
                 title = "Made by Nick Twort",

@@ -236,6 +236,12 @@ class AppTest {
         compose.onNodeWithContentDescription("Settings").performClick()
         waitForText("Appearance")
         shot("1f-settings")
+        // Feedback opens the mail app on a message to the app's address.
+        compose.onNodeWithText("Send feedback").performScrollTo().performClick()
+        val mail = shadowOf(compose.activity).nextStartedActivity
+        assertEquals(Intent.ACTION_SENDTO, mail.action)
+        assertEquals("mailto:", mail.dataString)
+        assertEquals(listOf(Feedback.ADDRESS), mail.getStringArrayExtra(Intent.EXTRA_EMAIL)?.toList())
         // About's "Weekly email" brings the signup back, ready to type in.
         compose.onNodeWithText("Weekly email").performScrollTo().performClick()
         waitUntil { vm.backStack.lastOrNull() == Route.Digest }

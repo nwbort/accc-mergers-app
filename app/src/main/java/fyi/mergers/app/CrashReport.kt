@@ -91,7 +91,9 @@ fun CrashScreen(report: String, onDismiss: () -> Unit) {
                             .setPrimaryClip(ClipData.newPlainText("mergers.fyi crash", report))
                     }) { Text("Copy") }
                     OutlinedButton(onClick = {
+                        // Addressed for the mail apps; any other app ignores it.
                         val send = Intent(Intent.ACTION_SEND).setType("text/plain")
+                            .putExtra(Intent.EXTRA_EMAIL, arrayOf(Feedback.ADDRESS))
                             .putExtra(Intent.EXTRA_SUBJECT, "mergers.fyi crash")
                             .putExtra(Intent.EXTRA_TEXT, report)
                         context.startActivity(Intent.createChooser(send, "Share crash report"))
