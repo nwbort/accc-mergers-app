@@ -18,6 +18,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isSelectable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
@@ -117,6 +118,9 @@ class PlayScreenshots {
         compose.onNodeWithText("11 notified · 33 cleared").performClick()
         waitForText("26 October to 1 November 2026")
         waitForText("Deals cleared")
+        // Without the email signup, which leads the page until it's put away.
+        compose.onNodeWithContentDescription("Dismiss email signup").performClick()
+        waitUntil { !vm.signupShown }
         shot("phone/6-digest", 1080, 1920)
 
         // The home-screen widgets, on a plain wallpaper.
