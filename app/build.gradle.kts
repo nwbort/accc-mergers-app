@@ -114,7 +114,7 @@ android {
             // The AndroidX native libraries' symbols go in the bundle
             // (BUNDLE-METADATA/com.android.tools.build.debugsymbols), so Play
             // can read a native crash and doesn't warn that they're missing.
-            ndk { debugSymbolLevel = "FULL" }
+            ndk { debugSymbolLevel = "SYMBOL_TABLE" }
         }
         // The sideloaded APK from GitHub (assembleDev): the release build under
         // its own id, so it installs beside the Play copy. src/dev/res names it
