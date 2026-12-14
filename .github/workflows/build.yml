@@ -89,6 +89,19 @@ jobs:
           # of each build). Optional: without the secret it's just skipped.
           cache-encryption-key: ${{ secrets.GRADLE_ENCRYPTION_KEY }}
 
+      # The NDK the app names (ndkVersion), which the bundle's native debug
+      # symbols need. Runner images carry a few; install it if this one hasn't.
+      - name: Install the NDK
+        run: |
+          ndk="$(sed -n 's/^ *ndkVersion = "\(.*\)"$/\1/p' app/build.gradle.kts)"
+          if [ -z "$ndk" ]; then echo "::error::No ndkVersion in app/build.gradle.kts"; exit 1; fi
+          if [ -d "$ANDROID_HOME/ndk/$ndk" ]; then
+            echo "NDK $ndk is already installed"
+          else
+            { yes 2>/dev/null || true; } | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install "ndk;$ndk" > /dev/null
+            echo "Installed NDK $ndk"
+          fi
+
       # The unit tests run in their own job, alongside this one: R8 is the
       # slow part here, and it no longer shares the runner's 4 cores with
       # Robolectric, so the emulator job gets its APK sooner.

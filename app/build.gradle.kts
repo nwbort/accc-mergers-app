@@ -69,6 +69,10 @@ fun firebaseConfigFor(applicationId: String): Map<String, String> = rootProject.
 android {
     namespace = appId
     compileSdk = 37
+    // For the native debug symbols in the Play bundle (debugSymbolLevel,
+    // below): without an NDK, AGP quietly leaves them out. The build
+    // workflow installs this version when the runner hasn't got it.
+    ndkVersion = "30.0.16248370"
 
     defaultConfig {
         applicationId = appId

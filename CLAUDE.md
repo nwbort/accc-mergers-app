@@ -198,7 +198,9 @@ goes in `src/dev/res` too. Each build type reads its own Firebase client
 (`firebaseConfigFor`), falling back to `fyi.mergers.app`'s. The release build
 type sets `ndk { debugSymbolLevel = "FULL" }`, so the bundle carries the
 AndroidX native libraries' symbols for Play, and the `build` job checks
-they're there.
+they're there. That needs the NDK the app names (`ndkVersion`), which the
+`build` job installs if the runner lacks it; without one, AGP quietly leaves
+the symbols out.
 
 Building locally before pushing is fine
 (`./gradlew testDebugUnitTest assembleRelease`, JDK 21 + Android SDK), but
