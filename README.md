@@ -4,6 +4,10 @@ An Android app for [mergers.fyi](https://mergers.fyi), the tracker for the
 ACCC's merger register. It reads the same static JSON the site serves, so it
 needs no server of its own.
 
+**Want to try it?** It's in a closed test on Google Play:
+[ask to join](https://mergers.fyi/feedback?message=I%27d%20like%20to%20test%20the%20mergers.fyi%20Android%20app.%20Let%20me%20know%20how%20I%20can%20sign%20up!&email=required)
+(see [Installing](#installing)).
+
 - **Dashboard**: matters under assessment, phase 1 durations, recent
   determinations and filings, the fortnight's deadlines and outcome counts.
 - **Mergers**: the whole register, searchable by name, party or industry,
@@ -27,6 +31,20 @@ Android 12 (API 31) and later, targeting Android 17 (API 37). Kotlin, Jetpack Co
 Navigation 3, WorkManager, DataStore and kotlinx.serialization.
 
 ## Installing
+
+### From Google Play (closed test)
+
+The app is in a closed test on Google Play before it's released to everyone.
+To join, [ask to be added](https://mergers.fyi/feedback?message=I%27d%20like%20to%20test%20the%20mergers.fyi%20Android%20app.%20Let%20me%20know%20how%20I%20can%20sign%20up!&email=required):
+leave the email address you use with Google Play, and you'll be sent the
+link to opt in. Once you've opted in, install mergers.fyi from Play as
+usual; updates come through Play too.
+
+Feedback from testers is very welcome: in the app, **Settings → Send
+feedback** opens an email to android@mergers.fyi with the app version and
+phone model filled in.
+
+### Sideloading the dev build
 
 Every push to `main` builds, tests, launches the APK on an emulator and
 publishes it as a [release](../../releases). Open the Releases page on the
