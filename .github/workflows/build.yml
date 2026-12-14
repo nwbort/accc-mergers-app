@@ -142,6 +142,7 @@ jobs:
           symbols="$(unzip -l "bundle/mergers-fyi-${VERSION_NAME}.aab" | grep 'BUNDLE-METADATA/com.android.tools.build.debugsymbols/' || true)"
           if [ -z "$symbols" ]; then
             echo "::error::The app bundle has no native debug symbols"
+            unzip -l "bundle/mergers-fyi-${VERSION_NAME}.aab" | grep -E 'lib/|BUNDLE-METADATA' || true
             exit 1
           fi
           printf '%s\n' "$symbols"
