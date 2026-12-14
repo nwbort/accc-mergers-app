@@ -65,10 +65,11 @@ whose `docs/android-push.md` has the one-off Firebase setup. For this repo:
 |---|---|
 | `app/google-services.json`, or the `GOOGLE_SERVICES_JSON` secret | the Firebase project's Android config (not secret: it's inside every APK) |
 
-Each build takes the file's client for its own id. For push on the dev copy,
-add `fyi.mergers.app.dev` as a second Android app in the Firebase project and
-replace the file (or the secret) with the one Firebase then offers, which holds
-both; until then the dev copy borrows `fyi.mergers.app`'s client.
+Each build takes the file's client for its own id: the file lists both
+`fyi.mergers.app` (the Play copy) and `fyi.mergers.app.dev` (the dev copy) as
+apps in the Firebase project. Debug builds borrow `fyi.mergers.app`'s client.
+A new id needs adding as an Android app in Firebase, and the file (or the
+secret) replacing with the one Firebase then offers.
 
 Without it the app builds and works as before, checking on its schedule.
 
