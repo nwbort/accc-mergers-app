@@ -1,6 +1,9 @@
 package fyi.mergers.app
 
 import fyi.mergers.app.data.Dates
+import fyi.mergers.app.data.DecisionTimes
+import fyi.mergers.app.data.MonthMedian
+import fyi.mergers.app.data.MonthlyDecisionTimes
 import fyi.mergers.app.data.Digest
 import fyi.mergers.app.data.DigestMerger
 import fyi.mergers.app.data.DigestSection
@@ -401,6 +404,7 @@ class LogicTest {
         assertEquals(SiteLink.Digest(), SiteLink.from("https://mergers.fyi/digest"))
         assertEquals(SiteLink.Digest("mergers-referred"), SiteLink.from("https://mergers.fyi/digest?utm_source=email#mergers-referred"))
         assertNull(SiteLink.from("https://mergers.fyi/phase-2"))
+        assertEquals(SiteLink.CurrentStatus, SiteLink.from("https://mergers.fyi/current-status/"))
         // A party, with or without its slug; the list of parties is the browser's.
         assertEquals(SiteLink.Party("coles"), SiteLink.from("https://mergers.fyi/parties/coles/coles-group"))
         assertEquals(SiteLink.Party("eli-lilly-and-company"), SiteLink.from("https://mergers.fyi/parties/Eli-Lilly-and-Company/"))
@@ -625,6 +629,54 @@ class LogicTest {
             Party("Telopea Real Estate Partners Pty Ltd"),
         )
         assertEquals(listOf("Octopus Australia", "ABP", "Telopea Real Estate Partners Pty Ltd"), parties.displayNames())
+    }
+
+    // ---- decision times ------------------------------------------------------
+
+    @Test
+    fun duration_curve_steps_as_the_site_draws_it() {
+        // As durationEcdf.js: from the origin, one step per distinct duration, to one decimal.
+        val curve = DecisionTimes.curve(mapOf("17" to 2, "15" to 1, "x" to 9))
+        assertEquals(
+            listOf(
+                DecisionTimes.Step(0, 0.0, 0, 3),
+                DecisionTimes.Step(15, 33.3, 1, 3),
+                DecisionTimes.Step(17, 100.0, 3, 3),
+            ),
+            curve,
+        )
+        // Flat between steps; nothing before the first.
+        assertEquals(33.3, DecisionTimes.at(curve, 16)!!.share, 0.0)
+        assertEquals(0.0, DecisionTimes.at(curve, 3)!!.share, 0.0)
+        assertTrue(DecisionTimes.curve(emptyMap()).isEmpty())
+    }
+
+    @Test
+    fun trend_keeps_the_last_13_months_of_the_mandatory_regime() {
+        val labels = (1..12).map { "2025-%02d".format(it) } + (1..11).map { "2026-%02d".format(it) }
+        val m = MonthMedian(median = 17.0, count = 3)
+        val monthly = MonthlyDecisionTimes(
+            labels = labels,
+            notifications = labels.map { m },
+            waivers = labels.map { if (it == "2026-04") null else m },
+            open_caseload = labels.indices.map { it },
+        )
+        val months = DecisionTimes.months(monthly)
+        // Nov 2025 to Nov 2026 is thirteen months, but before 2026 notifying was voluntary.
+        assertEquals("2026-01", months.first().label)
+        assertEquals("2026-11", months.last().label)
+        // A month the series has no entry for is left out, not drawn as zero.
+        assertFalse(months.any { it.label == "2026-04" })
+        assertEquals(10, months.size)
+    }
+
+    @Test
+    fun determinations_in_the_sites_order() {
+        assertEquals(
+            listOf(Status.APPROVED to 1, Status.NOT_APPROVED to 2, "Something new" to 1),
+            DecisionTimes.phase2Order(mapOf("Something new" to 1, Status.NOT_APPROVED to 2, Status.APPROVED to 1, Status.DECLINED to 0)),
+        )
+        assertEquals(listOf(Status.APPROVED to 9, Status.NOT_APPROVED to 1), DecisionTimes.waiverOrder(mapOf(Status.NOT_APPROVED to 1, Status.APPROVED to 9)))
     }
 
     // ---- the weekly digest ---------------------------------------------------

@@ -51,6 +51,7 @@ sealed interface Route {
     data object Search : Route
     data object Settings : Route
     data object Digest : Route
+    data object CurrentStatus : Route
 
     /** Only on screen, never in [AppViewModel.backStack]: the root that holds all three tabs. */
     data object Tabs : Route
@@ -292,6 +293,15 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         signupShown = true
         signupFocus = true
         openDigest()
+    }
+
+    // ---- decision times (the site's /current-status) -----------------------------
+
+    /** The dashboard's decision-time cards, or a link to /current-status. */
+    fun openCurrentStatus() = goTo(Route.CurrentStatus)
+
+    fun refreshCurrentStatus() {
+        viewModelScope.launch { repo.refreshCurrentStatus() }
     }
 
     fun refreshDigest() {

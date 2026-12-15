@@ -221,7 +221,7 @@ private fun Screens(vm: AppViewModel, twoPane: Boolean, modifier: Modifier, list
         ListDetailStrategy(twoPane, listWidth) { e ->
             when (ListDetailStrategy.listName(e)) {
                 "tabs" -> tab == Route.Mergers || tab == Route.Following
-                "digest" -> false
+                "digest", "current-status" -> false
                 else -> true
             }
         }
@@ -245,6 +245,7 @@ private fun Screens(vm: AppViewModel, twoPane: Boolean, modifier: Modifier, list
                         entry<Route.Search>(metadata = ListDetailStrategy.list("search")) { Shared { SearchScreen(vm) } }
                         entry<Route.Settings> { SettingsScreen(vm) }
                         entry<Route.Digest>(metadata = ListDetailStrategy.list("digest")) { DigestScreen(vm) }
+                        entry<Route.CurrentStatus>(metadata = ListDetailStrategy.list("current-status")) { CurrentStatusScreen(vm) }
                     },
                 )
             }

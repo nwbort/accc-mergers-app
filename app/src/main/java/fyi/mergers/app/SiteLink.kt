@@ -13,6 +13,9 @@ sealed interface SiteLink {
     data object Mergers : SiteLink
     data object Dashboard : SiteLink
 
+    /** Decision times: the site's /current-status. */
+    data object CurrentStatus : SiteLink
+
     /** The weekly digest, scrolled to [section] (its anchor, as the weekly email links them) if one is named. */
     data class Digest(val section: String? = null) : SiteLink
 
@@ -42,6 +45,7 @@ sealed interface SiteLink {
                 "/mergers" -> Mergers
                 "/industries" -> Industries
                 "/digest" -> Digest(match.groupValues[2].ifEmpty { null })
+                "/current-status" -> CurrentStatus
                 else -> null
             }
         }

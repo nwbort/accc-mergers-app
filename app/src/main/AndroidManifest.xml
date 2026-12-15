@@ -65,6 +65,7 @@
                 <data android:pathPrefix="/industries" />
                 <data android:pathPrefix="/parties/" />
                 <data android:path="/digest" />
+                <data android:path="/current-status" />
                 <!-- A matter's documents live under its page's path
                      (/mergers/MN-01016/notice.pdf): those are the browser's. -->
                 <uri-relative-filter-group android:allow="false">
