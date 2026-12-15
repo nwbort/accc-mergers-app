@@ -68,6 +68,7 @@ class MainActivity : ComponentActivity() {
             SiteLink.Mergers -> vm.selectTab(Route.Mergers)
             SiteLink.Dashboard -> vm.selectTab(Route.Dashboard)
             is SiteLink.Digest -> vm.openDigest(link.section)
+            SiteLink.CurrentStatus -> vm.openCurrentStatus()
             null -> if (openInBrowser(this, url) && fresh) finish()
         }
     }

@@ -299,3 +299,50 @@ fun digestColors(color: DigestColor, dark: Boolean): DigestColors {
         DigestColors(Color(f.fill), Color(f.dark), Color(f.pale), Color.White)
     }
 }
+
+/**
+ * The decision-times charts. Each series keeps its colour across every chart
+ * (phase 1 the brand's green, waivers the amber the app's waiver badge
+ * wears), and every line holds 3:1 against the card it's drawn on.
+ */
+data class ChartColors(
+    val phase1: Color,
+    val waivers: Color,
+    val deadline: Color,
+    val median: Color,
+    val caseload: Color,
+    val grid: Color,
+)
+
+@Composable
+fun chartColors(): ChartColors = chartColors(isDarkTheme())
+
+fun chartColors(dark: Boolean): ChartColors =
+    if (dark) ChartColors(
+        phase1 = Color(0xFF9FD3B8),
+        waivers = Color(0xFFFCD34D),
+        deadline = Color(0xFFFCA5A5),
+        median = Color(0xFF9CA3AF),
+        caseload = Color(0xFF8CAFA0),
+        grid = Color.White.copy(alpha = 0.10f),
+    ) else ChartColors(
+        phase1 = Brand,
+        waivers = Color(0xFFB45309),
+        deadline = Color(0xFFB91C1C),
+        median = Color(0xFF6B7280),
+        caseload = Color(0xFF5F8A76),
+        grid = Color.Black.copy(alpha = 0.07f),
+    )
+
+/**
+ * An outcome's slice of a determinations chart: its status colour, as the
+ * glyphs, except that the light theme's amber is too pale to stand on a white
+ * card, so it takes the deeper amber the re-filed badge wears.
+ */
+@Composable
+fun outcomeSliceColor(label: String?): Color = outcomeSliceColor(label, isDarkTheme())
+
+fun outcomeSliceColor(label: String?, dark: Boolean): Color {
+    val fill = statusGlyphColors(label, dark).fill
+    return if (!dark && fill == WaiverAmber.fill) RefiledAmber.fill else fill
+}

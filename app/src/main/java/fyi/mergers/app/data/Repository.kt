@@ -34,10 +34,10 @@ class Repository(private val source: DataSource) {
     /** recent-events.json: what happened on the register over the last two weeks. */
     val recent: StateFlow<Loaded<List<RecentEvent>>> = _recent.asStateFlow()
 
-    private val _currentStatus = MutableStateFlow(Loaded<StatusWindow>())
+    private val _currentStatus = MutableStateFlow(Loaded<CurrentStatus>())
 
-    /** The site's /current-status headline: the last 30 days' decision times. */
-    val currentStatus: StateFlow<Loaded<StatusWindow>> = _currentStatus.asStateFlow()
+    /** analysis.json's current_status: the site's /current-status, whose 30-day headline the dashboard shows. */
+    val currentStatus: StateFlow<Loaded<CurrentStatus>> = _currentStatus.asStateFlow()
 
     private val _digest = MutableStateFlow(Loaded<Digest>())
 
@@ -104,15 +104,14 @@ class Repository(private val source: DataSource) {
     suspend fun refreshDashboard() = coroutineScope {
         val a = async { load(_stats, "stats.json", Stats.serializer()) { it } }
         val b = async { load(_upcoming, UPCOMING, UpcomingEvents.serializer()) { it.events } }
-        val c = async {
-            load(_currentStatus, "analysis.json", Analysis.serializer()) { analysis ->
-                val windows = analysis.current_status?.windows.orEmpty()
-                windows.firstOrNull { it.days == 30 } ?: windows.firstOrNull() ?: error("No current_status in analysis.json")
-            }
-        }
+        val c = async { refreshCurrentStatus() }
         val d = async { load(_recent, "recent-events.json", RecentEvents.serializer()) { it.events } }
         val e = async { refreshDigest() }
         a.await(); b.await(); c.await(); d.await(); e.await()
+    }
+
+    suspend fun refreshCurrentStatus() = load(_currentStatus, "analysis.json", Analysis.serializer()) { analysis ->
+        analysis.current_status?.takeIf { it.windows.isNotEmpty() } ?: error("No current_status in analysis.json")
     }
 
     suspend fun refreshDigest() = load(_digest, "digest.json", Digest.serializer()) { it }

@@ -302,28 +302,88 @@ data class RecentDetermination(
 @Serializable
 data class Analysis(val current_status: CurrentStatus? = null)
 
+/**
+ * The site's /current-status: decision times over the matters decided in the
+ * last 30 and 90 days, against the all-time medians, and month by month.
+ */
 @Serializable
 data class CurrentStatus(
     val as_at: String? = null,
     val windows: List<StatusWindow> = emptyList(),
-)
+    val pre_notification: PreNotificationWindows? = null,
+    val monthly: MonthlyDecisionTimes? = null,
+) {
+    /** The window of [days], else the first. */
+    fun window(days: Int): StatusWindow? = windows.firstOrNull { it.days == days } ?: windows.firstOrNull()
+
+    /** Business days spent in pre-notification by the notifications filed in the window of [days]. */
+    fun preNotification(days: Int): WindowDurations? = pre_notification?.windows?.firstOrNull { it.days == days }
+}
 
 /** Decision times for the matters decided in the last [days] days. */
 @Serializable
 data class StatusWindow(
     val days: Int = 0,
+    val notifications_filed: Int? = null,
     val notifications: WindowDurations = WindowDurations(),
     val waivers: WindowDurations = WindowDurations(),
+    val phase_1_speed: Phase1Speed? = null,
+    val determinations: WindowDeterminations? = null,
 )
 
-/** Business days; [median_delta] is against the all-time median (positive is slower). */
+/**
+ * Business days; [median_delta] is against the all-time median (positive is
+ * slower). [duration_histogram] is business days → matters decided in exactly
+ * that many, which the duration curve is drawn from.
+ */
 @Serializable
 data class WindowDurations(
+    val days: Int = 0,
     val median: Double? = null,
+    val average: Double? = null,
     val p90: Int? = null,
     val count: Int = 0,
     val median_delta: Double? = null,
+    val duration_histogram: Map<String, Int> = emptyMap(),
 )
+
+@Serializable
+data class PreNotificationWindows(val windows: List<WindowDurations> = emptyList())
+
+/** How many phase 1 reviews in the window concluded by business day 15, 20 and 30. */
+@Serializable
+data class Phase1Speed(
+    val day15: SpeedShare = SpeedShare(),
+    val day20: SpeedShare = SpeedShare(),
+    val day30: SpeedShare = SpeedShare(),
+)
+
+@Serializable
+data class SpeedShare(val count: Int = 0, val percentage: Double = 0.0)
+
+/** Outcome → count, for what was decided in the window. */
+@Serializable
+data class WindowDeterminations(
+    val phase_1: Map<String, Int> = emptyMap(),
+    val phase_2: Map<String, Int> = emptyMap(),
+    val waivers: Map<String, Int> = emptyMap(),
+)
+
+/**
+ * By decision month ("2026-03"), index for index: the median business days
+ * notifications and waivers took, and the notifications still open at each
+ * month's end.
+ */
+@Serializable
+data class MonthlyDecisionTimes(
+    val labels: List<String> = emptyList(),
+    val notifications: List<MonthMedian?> = emptyList(),
+    val waivers: List<MonthMedian?> = emptyList(),
+    val open_caseload: List<Int?> = emptyList(),
+)
+
+@Serializable
+data class MonthMedian(val median: Double? = null, val average: Double? = null, val count: Int = 0)
 
 // ---- upcoming-events.json ---------------------------------------------------
 

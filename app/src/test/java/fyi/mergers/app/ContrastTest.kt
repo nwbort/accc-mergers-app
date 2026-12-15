@@ -11,7 +11,9 @@ import fyi.mergers.app.ui.theme.Dark
 import fyi.mergers.app.ui.theme.Light
 import fyi.mergers.app.ui.theme.RefiledAmber
 import fyi.mergers.app.ui.theme.WaiverAmber
+import fyi.mergers.app.ui.theme.chartColors
 import fyi.mergers.app.ui.theme.digestColors
+import fyi.mergers.app.ui.theme.outcomeSliceColor
 import fyi.mergers.app.ui.theme.eventTypeColors
 import fyi.mergers.app.ui.theme.reasonsColors
 import fyi.mergers.app.ui.theme.relatedMergerColors
@@ -114,6 +116,21 @@ class ContrastTest {
                     val c = swipeBackingColors(accent, followed, dark)
                     assertText("$what swipe, followed=$followed, dark=$dark", c.onFill, c.fill)
                 }
+            }
+        }
+    }
+
+    @Test
+    fun chart_lines_stand_out_on_their_card() {
+        for (dark in listOf(false, true)) {
+            val scheme = if (dark) Dark else Light
+            val c = chartColors(dark)
+            val lines = listOf("phase 1" to c.phase1, "waivers" to c.waivers, "deadline" to c.deadline, "median" to c.median, "caseload" to c.caseload) +
+                statuses.map { "${it ?: "unknown"} slice" to outcomeSliceColor(it, dark) }
+            for (card in listOf(scheme.surfaceContainerLowest, scheme.surfaceContainerLow)) {
+                lines.forEach { (what, color) -> assertGlyph("$what, dark=$dark", color, card) }
+                // The deadline's label is text.
+                assertText("deadline label, dark=$dark", c.deadline, card)
             }
         }
     }

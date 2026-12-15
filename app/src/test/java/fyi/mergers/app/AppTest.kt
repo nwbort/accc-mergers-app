@@ -42,6 +42,7 @@ import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.hasAnyAncestor
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeLeft
@@ -230,6 +231,34 @@ class AppTest {
         back()
         waitUntil { vm.backStack.lastOrNull() == Route.Dashboard }
 
+        // Decision times, from either headline card: the site's /current-status.
+        compose.onNodeWithText("Notification – phase 1").performClick()
+        waitUntil { vm.backStack.lastOrNull() == Route.CurrentStatus }
+        waitForText("Waivers concluded")
+        shot("1m-decision-times")
+        compose.onNodeWithTag("current-status").performScrollToKey("phase1-curve")
+        shot("1m2-decision-times-phase-1")
+        // A tap along the curve reads it there.
+        compose.onNodeWithContentDescription("phase 1 reviews concluded", substring = true).performTouchInput { click(center) }
+        waitForText("By business day", substring = true)
+        compose.onNodeWithTag("current-status").performScrollToKey("determinations")
+        shot("1m3-decision-times-determinations")
+        compose.onNodeWithTag("current-status").performScrollToKey("trend")
+        waitForText("Nov 2026")
+        shot("1m4-decision-times-trend")
+        // The 90-day window.
+        compose.onNodeWithTag("current-status").performScrollToIndex(0)
+        compose.onNodeWithText("Last 90 days").performClick()
+        waitForText("Matters decided in the last 90 days", substring = true)
+        shot("1m5-decision-times-90")
+        back()
+        waitUntil { vm.backStack.lastOrNull() == Route.Dashboard }
+        // A link to the site's page opens it too.
+        compose.activity.onNewIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://mergers.fyi/current-status")))
+        waitUntil { vm.backStack.lastOrNull() == Route.CurrentStatus }
+        back()
+        waitUntil { vm.backStack.lastOrNull() == Route.Dashboard }
+
         // Settings, from the cog on the dashboard's top bar. Dark is kept,
         // handed to the system, and the dashboard behind it is drawn dark.
         assertEquals(ThemeChoice.SYSTEM, vm.theme)
@@ -265,6 +294,13 @@ class AppTest {
         compose.runOnUiThread { vm.openDigest() }
         waitForText("Deals cleared")
         shot("1h-digest-dark")
+        back()
+        waitUntil { vm.backStack.lastOrNull() == Route.Dashboard }
+        compose.runOnUiThread { vm.openCurrentStatus() }
+        waitForText("Waivers concluded")
+        shot("1h-decision-times-dark")
+        compose.onNodeWithTag("current-status").performScrollToKey("determinations")
+        shot("1h-decision-times-dark-determinations")
         back()
         waitUntil { vm.backStack.lastOrNull() == Route.Dashboard }
         // The phone's App info ("Additional settings in the app") opens it too.

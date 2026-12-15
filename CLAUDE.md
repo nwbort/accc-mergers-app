@@ -90,6 +90,19 @@ field focused (`AppViewModel.openDigestSignup`). The
 tests swap in `FakeSignup` (`MergersApp.digestSignup`). Google Play asks a form
 like this to say what's collected and link the privacy policy: keep both.
 
+Decision times (`ui/CurrentStatusScreen.kt`, `Route.CurrentStatus`) is the
+site's `/current-status` over `analysis.json`'s `current_status`: the two
+dashboard headline cards (which open it; so does a `/current-status` link,
+`SiteLink.CurrentStatus`), a 30/90-day toggle, each kind's "share concluded by
+business day" curve, phase 1 speed, the determinations and the 13-month trend.
+The arithmetic (`DecisionTimes`: the curve, the months, the outcome order and
+the statutory deadlines) ports the site's `utils/durationEcdf.js`,
+`trailingMonths`, `PHASE_2_OUTCOME_ORDER` and `statutoryDeadlines.js`: keep them
+in step. Charts (`ui/Charts.kt`) are drawn on a Compose `Canvas`, no chart
+library: each carries a spoken summary, and the reading above it (moved by a
+tap or a drag, with a tick at each step) is plain text. Their colours are
+`chartColors`/`outcomeSliceColor`, held to 3:1 in `ContrastTest`.
+
 Widgets (`widget/`): plain `RemoteViews`, no Glance. Coming up
 (`UpcomingWidget`) lists `upcoming-events.json` from the copy kept on the
 phone, filtered by each widget's `UpcomingConfig` (followed only, and the

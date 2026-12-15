@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
@@ -82,7 +83,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -102,7 +102,6 @@ import fyi.mergers.app.data.Dates
 import fyi.mergers.app.data.RecentEvent
 import fyi.mergers.app.data.RecentEventDays
 import fyi.mergers.app.data.RecentEventType
-import fyi.mergers.app.data.SITE
 import fyi.mergers.app.data.Stats
 import fyi.mergers.app.data.StatusWindow
 import fyi.mergers.app.data.WindowDurations
@@ -180,7 +179,7 @@ fun DashboardScreen(vm: AppViewModel) {
                 stats == null && statsState.loading -> Loading()
                 stats == null -> Centered("Couldn't load the dashboard. Pull down to try again.")
                 else -> DashboardContent(
-                    vm, stats, upcomingState.value.orEmpty(), recentState.value, recentEventsState.value.orEmpty(),
+                    vm, stats, upcomingState.value.orEmpty(), recentState.value?.window(30), recentEventsState.value.orEmpty(),
                     digestState.value, bar.state, snackbar,
                 )
             }
@@ -274,8 +273,7 @@ private fun DashboardContent(
                     onClick = { vm.showMergersWithStatus(Status.UNDER_ASSESSMENT) },
                 )
                 recent?.let { w ->
-                    val context = LocalContext.current
-                    val open = { openUrl(context, "$SITE/current-status") }
+                    val open = { vm.openCurrentStatus() }
                     Text(
                         "Decision times · last ${w.days} days",
                         style = MaterialTheme.typography.labelMedium,
@@ -591,7 +589,7 @@ private fun RecentEventTile(type: RecentEventType) {
     }
 }
 
-private fun median(v: Double): String = if (v % 1.0 == 0.0) v.toInt().toString() else "%.1f".format(v)
+internal fun median(v: Double): String = if (v % 1.0 == 0.0) v.toInt().toString() else "%.1f".format(v)
 
 /**
  * One of the site's /current-status headlines: the median business days for
@@ -600,7 +598,7 @@ private fun median(v: Double): String = if (v % 1.0 == 0.0) v.toInt().toString()
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun DecisionTimeCard(title: String, d: WindowDurations, onClick: () -> Unit, modifier: Modifier = Modifier) {
+internal fun DecisionTimeCard(title: String, d: WindowDurations, onClick: (() -> Unit)?, modifier: Modifier = Modifier) {
     val darkTheme = isDarkTheme()
     val delta = d.median_delta
     val tone = when {
@@ -608,12 +606,10 @@ private fun DecisionTimeCard(title: String, d: WindowDurations, onClick: () -> U
         delta > 0 -> if (darkTheme) Color(0xFFFCA5A5) else Color(0xFFB91C1C)
         else -> if (darkTheme) Color(0xFF6EE7B7) else Color(0xFF047857)
     }
-    Card(
-        onClick = onClick,
-        modifier = modifier,
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
-    ) {
+    val colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest)
+    val elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    // On the dashboard it opens the decision-times screen; on that screen it's only a figure.
+    val content: @Composable ColumnScope.() -> Unit = {
         Column(Modifier.fillMaxWidth().padding(14.dp)) {
             Text(title, style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onSurfaceVariant)
             val m = d.median
@@ -665,6 +661,11 @@ private fun DecisionTimeCard(title: String, d: WindowDurations, onClick: () -> U
                 )
             }
         }
+    }
+    if (onClick != null) {
+        Card(onClick = onClick, modifier = modifier, colors = colors, elevation = elevation, content = content)
+    } else {
+        Card(modifier = modifier, colors = colors, elevation = elevation, content = content)
     }
 }
 
