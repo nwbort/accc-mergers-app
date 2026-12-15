@@ -212,7 +212,8 @@ Two copies, two ids. The `dev` build type (`initWith(release)`, suffix `.dev`,
 is the sideloaded APK (`assembleDev`); `release` is `fyi.mergers.app`, which
 only goes to Google Play as the bundle (`bundleRelease`). They install side by
 side. A change to the launcher mark (`drawable/ic_launcher_foreground.xml`)
-goes in `src/dev/res` too. Each build type reads its own Firebase client
+goes in `src/dev/res` too, and so does one to the notification icon
+(`drawable/ic_stat_merger.xml`), also turned 180° there. Each build type reads its own Firebase client
 (`firebaseConfigFor`), falling back to `fyi.mergers.app`'s.
 
 Building locally before pushing is fine
