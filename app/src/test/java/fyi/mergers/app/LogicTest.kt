@@ -1,6 +1,8 @@
 package fyi.mergers.app
 
 import fyi.mergers.app.data.Dates
+import fyi.mergers.app.ui.Route
+import fyi.mergers.app.ui.pageUrl
 import fyi.mergers.app.data.DecisionTimes
 import fyi.mergers.app.data.MonthMedian
 import fyi.mergers.app.data.MonthlyDecisionTimes
@@ -383,6 +385,20 @@ class LogicTest {
         val determined = division("G").node("4110")!!.let(TrackedEvents::industry)
             .first { it.title == TrackedEvents.INDUSTRY_DETERMINATION }
         assertTrue(determined.short, determined.short!!.matches(Regex("""(Phase \d|Waiver) (not )?approved( with conditions)?: .+""")))
+    }
+
+    @Test
+    fun pageUrlsReadBackAsTheirScreens() {
+        // What the assistant is told is on screen opens that screen again.
+        assertEquals(SiteLink.Dashboard, SiteLink.from(pageUrl(Route.Dashboard)))
+        assertEquals(SiteLink.Mergers, SiteLink.from(pageUrl(Route.Mergers)))
+        assertEquals(SiteLink.Merger("MN-01016"), SiteLink.from(pageUrl(Route.Merger("MN-01016"))))
+        assertEquals(SiteLink.Industries, SiteLink.from(pageUrl(Route.Industries)))
+        assertEquals(SiteLink.Industry("4110"), SiteLink.from(pageUrl(Route.Industry("4110"))))
+        assertEquals(SiteLink.Party("eli-lilly-and-company"), SiteLink.from(pageUrl(Route.Party("eli-lilly-and-company"))))
+        assertEquals(SiteLink.Digest(), SiteLink.from(pageUrl(Route.Digest)))
+        assertEquals(SiteLink.CurrentStatus, SiteLink.from(pageUrl(Route.CurrentStatus)))
+        listOf(Route.Following, Route.Search, Route.Settings, Route.Tabs).forEach { assertEquals(null, pageUrl(it)) }
     }
 
     @Test

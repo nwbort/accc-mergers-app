@@ -18,4 +18,8 @@
     <color name="event_rose_ink">#FDA4AF</color>
     <color name="event_gray_tint">#29D1D5DB</color>
     <color name="event_gray_ink">#D1D5DB</color>
+
+    <!-- The launcher shortcuts' icons (drawable/ic_shortcut_*): the app's green on a pale tint of it. -->
+    <color name="shortcut_background">#24382F</color>
+    <color name="shortcut_glyph">#B6D3C5</color>
 </resources>

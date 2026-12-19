@@ -9,6 +9,11 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import fyi.mergers.app.Graph
+import fyi.mergers.app.Shortcuts
+import fyi.mergers.app.data.SITE
+import fyi.mergers.app.data.industryPageUrl
+import fyi.mergers.app.data.mergerPageUrl
+import fyi.mergers.app.data.partyPageUrl
 import fyi.mergers.app.data.IndustryDivisionFile
 import fyi.mergers.app.data.IndustryEntry
 import fyi.mergers.app.data.IndustryIndex
@@ -38,6 +43,22 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+
+/**
+ * The mergers.fyi page that shows what [route] does, the way SiteLink reads
+ * one back; null for a screen the site has no page for.
+ */
+fun pageUrl(route: Route): String? = when (route) {
+    Route.Dashboard -> "$SITE/"
+    Route.Mergers -> "$SITE/mergers"
+    is Route.Merger -> mergerPageUrl(route.id)
+    Route.Industries -> "$SITE/industries"
+    is Route.Industry -> industryPageUrl(route.code)
+    is Route.Party -> partyPageUrl(route.id)
+    Route.Digest -> DIGEST_URL
+    Route.CurrentStatus -> CURRENT_STATUS_URL
+    Route.Following, Route.Search, Route.Settings, Route.Tabs -> null
+}
 
 /** Where the app can be. The tabs are the roots; a merger or an industry stacks on top. */
 sealed interface Route {
@@ -149,6 +170,9 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     val tab: Route get() = backStack.first()
 
+    /** The site's page for what's on top ([pageUrl] of it), for the assistant; null where the site has none. */
+    val pageUrl: String? get() = backStack.lastOrNull()?.let(::pageUrl)
+
     /** A tap on the tab already showing, at its root: that tab scrolls to the top. No replay: only the showing tab hears it. */
     private val _reselected = MutableSharedFlow<Route>(extraBufferCapacity = 1)
     val reselected: SharedFlow<Route> = _reselected
@@ -183,7 +207,10 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         backStack.clear()
         backStack.add(tab)
         backStack.addAll(keep)
-        if (tab == Route.Following) checkFollowing()
+        if (tab == Route.Following) {
+            checkFollowing()
+            Shortcuts.used(getApplication(), Shortcuts.FOLLOWING)
+        }
     }
 
     /**
@@ -259,6 +286,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         searchQuery = ""
         focusSearch = true
         goTo(Route.Search)
+        Shortcuts.used(getApplication(), Shortcuts.SEARCH)
     }
 
     /** Search's "See all": the merger list, filtered to [query] and nothing else. */
@@ -282,6 +310,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         digestSection = section
         if (!signupShown) signupShown = SignupPrompt.shows(getApplication())
         goTo(Route.Digest)
+        Shortcuts.used(getApplication(), Shortcuts.DIGEST)
     }
 
     /**

@@ -8,4 +8,13 @@
     <string name="widget_search_name">Search</string>
     <string name="widget_search_description">Search mergers and industries.</string>
     <string name="widget_search_hint">Search mergers and industries</string>
+
+    <!-- The launcher's shortcuts (Shortcuts.kt): the short label under ten
+         characters or so, the long one when there's room. -->
+    <string name="shortcut_search">Search</string>
+    <string name="shortcut_search_long">Search mergers</string>
+    <string name="shortcut_following">Following</string>
+    <string name="shortcut_following_long">Mergers you follow</string>
+    <string name="shortcut_digest">Catch me up</string>
+    <string name="shortcut_digest_long">Catch me up on the week</string>
 </resources>

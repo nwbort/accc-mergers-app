@@ -103,6 +103,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fyi.mergers.app.Shortcuts
 import fyi.mergers.app.data.Dates
 import fyi.mergers.app.data.MergerDetail
 import fyi.mergers.app.data.displayParties
@@ -137,6 +138,9 @@ fun MergerDetailScreen(vm: AppViewModel, id: String) {
 
     val m = state.value
     val followed = tracking.isTracked(id)
+    // The launcher's merger shortcut: the one last opened.
+    val name = m?.merger_name
+    LaunchedEffect(id, name) { if (name != null) Shortcuts.openedMerger(context, id, name) }
     // Not a failure to load: a followed id still waiting, or a well-formed one
     // the register doesn't list (a link to it, say).
     val register by vm.list.collectAsStateWithLifecycle()

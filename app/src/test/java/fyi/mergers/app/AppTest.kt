@@ -17,6 +17,8 @@ import fyi.mergers.app.widget.WidgetPrefs
 import org.robolectric.Robolectric
 import android.Manifest
 import android.app.NotificationManager
+import android.app.assist.AssistContent
+import androidx.core.content.pm.ShortcutManagerCompat
 import android.app.UiModeManager
 import android.content.Intent
 import android.graphics.Bitmap
@@ -589,6 +591,17 @@ class AppTest {
         compose.onNodeWithTag("detail").performScrollToIndex(0)
         shot("7b-detail-reasons")
 
+        // The merger last opened joins the launcher's shortcuts, after the fixed three.
+        waitUntil { ShortcutManagerCompat.getDynamicShortcuts(app).any { it.id == "merger-MN-01016" } }
+        val shortcuts = ShortcutManagerCompat.getDynamicShortcuts(app).sortedBy { it.rank }
+        assertEquals(listOf("search", "following", "digest", "merger-MN-01016"), shortcuts.map { it.id })
+        assertEquals("MN-01016", shortcuts.last().shortLabel.toString())
+        assertEquals("Asahi – Warehouse site on Tilburn Rd, Deer Park (Vic)", shortcuts.last().longLabel.toString())
+        // The assistant ("Ask about this screen") is told the page on screen.
+        val assist = AssistContent()
+        compose.runOnUiThread { compose.activity.onProvideAssistContent(assist) }
+        assertEquals("https://mergers.fyi/mergers/MN-01016", assist.webUri.toString())
+
         // A page the app has no screen for goes to the browser, and the app stays put.
         val phase2 = "https://mergers.fyi/phase-2"
         compose.activity.onNewIntent(Intent(Intent.ACTION_VIEW, Uri.parse(phase2)))
@@ -672,6 +685,26 @@ class AppTest {
         // A link to a number the register doesn't have says so, rather than failing to load.
         compose.activity.onNewIntent(Intent(Intent.ACTION_VIEW, Uri.parse("https://mergers.fyi/mergers/MN-99999")))
         waitForText("MN-99999 isn't on the register")
+
+        // ---- launcher shortcuts -----------------------------------------------
+
+        // Each opens what it says, through the intents the app already takes.
+        val byId = ShortcutManagerCompat.getDynamicShortcuts(app).associateBy { it.id }
+        // Still one merger: the last whose page loaded (MN-99999's didn't).
+        val recent = byId.keys.single { it.startsWith("merger-") }
+        assertTrue(recent != "merger-MN-99999")
+        compose.activity.onNewIntent(byId.getValue("following").intent)
+        waitUntil { vm.backStack.toList() == listOf(Route.Following) }
+        // Following has no page on the site to hand the assistant.
+        val nothing = AssistContent()
+        compose.runOnUiThread { compose.activity.onProvideAssistContent(nothing) }
+        assertEquals(null, nothing.webUri)
+        compose.activity.onNewIntent(byId.getValue("digest").intent)
+        waitUntil { vm.backStack.lastOrNull() == Route.Digest }
+        compose.activity.onNewIntent(byId.getValue(recent).intent)
+        waitUntil { vm.backStack.lastOrNull() == Route.Merger(recent.removePrefix("merger-")) }
+        compose.activity.onNewIntent(byId.getValue("search").intent)
+        waitUntil { vm.backStack.lastOrNull() == Route.Search }
 
         // ---- home-screen widgets ----------------------------------------------
 

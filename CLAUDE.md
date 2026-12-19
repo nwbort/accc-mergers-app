@@ -115,6 +115,18 @@ picks day or night), so a new type or colour goes in both places. Search
 draws a widget's `RemoteViews` inside an `AppWidgetHostView` (a list takes no
 rows anywhere else).
 
+Launcher shortcuts (`Shortcuts.kt`): Search, Following, Catch me up, then
+the merger whose page last loaded. They're dynamic (`ShortcutManagerCompat`,
+published at start), not `res/xml/shortcuts.xml`, because a static one names
+its package and debug, dev and Play each have their own. Each is an intent
+`MainActivity.handle` already takes (`ACTION_SEARCH`, `ACTION_FOLLOWING`, a
+mergers.fyi link), and doing the same thing any other way reports it used.
+Their icons are `drawable/ic_shortcut_*` (adaptive, with a monochrome layer).
+`MainActivity.onProvideAssistContent` hands the assistant (Gemini's "Ask about
+this screen", Circle to Search) the site's page for what's on top
+(`pageUrl(route)` in `AppViewModel.kt`, which `SiteLink.from` must read back;
+`LogicTest` checks it); a screen with no page on the site gives none.
+
 Tabs (`ui/App.kt`): Dashboard, Mergers and Following change only from the
 bottom bar (or the rail), never by swiping across the screen (Material's navigation bar
 guidance keeps swipes for things within a screen). Each keeps its scroll and

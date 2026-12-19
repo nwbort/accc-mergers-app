@@ -38,6 +38,7 @@ open class MergersApp : Application() {
             scheduleChecks()
             startPush()
             UpcomingWidget.watch(this, Graph.scope)
+            Shortcuts.publish(this)
         } catch (e: Throwable) {
             CrashReport.save(this, e)
         }

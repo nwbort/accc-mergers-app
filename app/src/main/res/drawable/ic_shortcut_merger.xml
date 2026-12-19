@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A launcher shortcut's icon (Shortcuts.kt): masked by the launcher like the app's own, and themed with it. -->
+<adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+    <background android:drawable="@color/shortcut_background" />
+    <foreground android:drawable="@drawable/ic_shortcut_merger_glyph" />
+    <monochrome android:drawable="@drawable/ic_shortcut_merger_glyph" />
+</adaptive-icon>
