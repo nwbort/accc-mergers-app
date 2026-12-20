@@ -1,6 +1,8 @@
 package fyi.mergers.app
 
+import android.app.assist.AssistContent
 import android.content.Intent
+import androidx.core.net.toUri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -44,6 +46,17 @@ class MainActivity : ComponentActivity() {
     }
 
     /**
+     * What's on screen, for the assistant (Gemini's "Ask about this screen",
+     * Circle to Search) and the recent apps screen's link: the site's page for
+     * it, so they get the page rather than only a screenshot. Nothing for a
+     * screen the site has no page for (Following, search, settings).
+     */
+    override fun onProvideAssistContent(outContent: AssistContent) {
+        super.onProvideAssistContent(outContent)
+        vm.pageUrl?.let { outContent.webUri = it.toUri() }
+    }
+
+    /**
      * A mergers.fyi link (from a notification, or tapped anywhere) opens the
      * page it names. One the app has no screen for goes to the browser, and
      * if it's what launched the app, the app closes behind it rather than
@@ -52,6 +65,10 @@ class MainActivity : ComponentActivity() {
     private fun handle(intent: Intent, fresh: Boolean = false) {
         if (intent.action == ACTION_SEARCH) {
             vm.openSearch()
+            return
+        }
+        if (intent.action == ACTION_FOLLOWING) {
+            vm.selectTab(Route.Following)
             return
         }
         if (intent.action == Intent.ACTION_APPLICATION_PREFERENCES) {
@@ -76,6 +93,9 @@ class MainActivity : ComponentActivity() {
     companion object {
         /** The Search widget: straight to search, with the cursor in the field. */
         const val ACTION_SEARCH = "fyi.mergers.app.action.SEARCH"
+
+        /** The Following launcher shortcut ([Shortcuts]): the tab itself, which has no page on the site to link to. */
+        const val ACTION_FOLLOWING = "fyi.mergers.app.action.FOLLOWING"
 
         /** "https://mergers.fyi/mergers/MN-01016/asahi-…" → "MN-01016". */
         fun mergerIdFrom(url: String?): String? = (SiteLink.from(url) as? SiteLink.Merger)?.id
