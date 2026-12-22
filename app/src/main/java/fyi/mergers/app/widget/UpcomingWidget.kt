@@ -163,7 +163,10 @@ class UpcomingWidget : AppWidgetProvider() {
             )
             EventKind.DETERMINATION ->
                 Look(R.drawable.ic_widget_gavel, R.color.event_purple_tint, R.color.event_purple_ink)
-            EventKind.HEARING -> Look(R.drawable.ic_widget_balance, R.color.event_rose_tint, R.color.event_rose_ink)
+            EventKind.HEARING -> Look(
+                if (type == "tribunal_decision_due") R.drawable.ic_widget_gavel else R.drawable.ic_widget_balance,
+                R.color.event_rose_tint, R.color.event_rose_ink,
+            )
             EventKind.OTHER -> Look(R.drawable.ic_widget_gavel, R.color.event_gray_tint, R.color.event_gray_ink)
         }
 

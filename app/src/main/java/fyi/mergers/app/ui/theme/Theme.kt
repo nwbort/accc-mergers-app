@@ -212,7 +212,7 @@ fun eventTypeColors(type: String?, dark: Boolean): StatusColors = tile(
         "notice_of_competition_concerns" -> Tint.AMBER
         "public_benefit_assessment", "public_benefit_response_due" -> Tint.TEAL
         "determination_due" -> Tint.PURPLE
-        "tribunal_hearing", "federal_court_hearing" -> Tint.ROSE
+        "tribunal_hearing", "tribunal_decision_due", "federal_court_hearing" -> Tint.ROSE
         else -> Tint.GRAY
     },
     dark,

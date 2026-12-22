@@ -19,7 +19,10 @@ enum class EventKind(val label: String, val types: List<String>) {
         "Public benefit assessments",
         listOf("public_benefit_assessment", "public_benefit_response_due"),
     ),
-    HEARING("Tribunal and court hearings", listOf("tribunal_hearing", "federal_court_hearing")),
+    HEARING(
+        "Tribunal and court hearings",
+        listOf("tribunal_hearing", "tribunal_decision_due", "federal_court_hearing"),
+    ),
     OTHER("Other dates", emptyList());
 
     companion object {
@@ -68,12 +71,14 @@ object Upcoming {
         }
     }
 
-    /** "Consultation responses due", or for one over days "Tribunal hearing · until 19 Nov". */
+    /** "Consultation responses due", "Tribunal hearing · until 19 Nov", or "Tribunal hearing · 2:15 pm AEDT". */
     fun detail(e: UpcomingEvent): String {
         val until = e.end_date?.takeIf { Dates.day(it) != Dates.day(e.date) }
-            ?.let { Dates.format(it, compact = true) }
+            ?.let { "until ${Dates.format(it, compact = true)}" }
+        val sitting = if (until == null) Dates.formatSittingTime(e.date, e.time) else null
+        val extra = until ?: sitting
         val what = e.event_type_display ?: EventKind.of(e.type).label
-        return if (until != null) "$what · until $until" else what
+        return if (extra != null) "$what · $extra" else what
     }
 
     fun dayLabel(day: LocalDate?): String = when (day) {

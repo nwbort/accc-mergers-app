@@ -99,6 +99,8 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -110,12 +112,17 @@ import fyi.mergers.app.data.displayParties
 import fyi.mergers.app.data.MergerEvent
 import fyi.mergers.app.data.MergerIds
 import fyi.mergers.app.data.Reasons
+import fyi.mergers.app.data.Status
+import fyi.mergers.app.data.determinationDocUrl
 import fyi.mergers.app.data.documentUrl
 import fyi.mergers.app.data.headerStatus
 import fyi.mergers.app.data.mergerPageUrl
 import fyi.mergers.app.data.outcomeInput
 import fyi.mergers.app.data.outcomeText
+import fyi.mergers.app.data.phase2DeterminationDocUrl
 import fyi.mergers.app.data.stageLabel
+import fyi.mergers.app.data.tribunalDecision
+import fyi.mergers.app.data.tribunalDecisionDocUrl
 import fyi.mergers.app.notify.Notifier
 import fyi.mergers.app.tracking.TrackedEvents
 import fyi.mergers.app.ui.theme.AppealIndigo
@@ -317,9 +324,13 @@ private fun Detail(vm: AppViewModel, m: MergerDetail, listState: LazyListState) 
         if (upcoming.isNotEmpty()) {
             item { SectionTitle("Coming up") }
             items(upcoming, key = { "up-" + it.key }) { e ->
+                val whenText = listOfNotNull(
+                    Dates.formatSittingTime(e.date, e.time),
+                    Dates.upcoming(e.date, e.endDate)?.replaceFirstChar { it.uppercase() },
+                ).joinToString(" · ").ifEmpty { null }
                 ListRow(
                     title = e.title,
-                    subtitle = Dates.upcoming(e.date, e.endDate)?.replaceFirstChar { it.uppercase() },
+                    subtitle = whenText,
                     trailing = Dates.span(e.date, e.endDate),
                     onClick = {},
                 )
@@ -369,19 +380,32 @@ private fun Detail(vm: AppViewModel, m: MergerDetail, listState: LazyListState) 
         (m.appeals.ifEmpty { listOfNotNull(m.appeal) }).forEach { a ->
             item {
                 SectionTitle("Tribunal review")
+                val outcomeLabel = a.outcome?.let {
+                    Status.appealOutcomeLabel(it) ?: it.replace('_', ' ').replaceFirstChar(Char::uppercase)
+                }
+                val dueRow = if (a.status != "concluded") {
+                    Dates.format(a.decision_due_date)?.let { d ->
+                        val ext = a.extension_days?.takeIf { it > 0 }?.let { " (incl. $it-day extension)" } ?: ""
+                        FactRow("Decision due", "$d$ext")
+                    }
+                } else null
                 InfoCard(
                     listOfNotNull(
-                        a.tribunal_number?.let { "Matter" to it },
-                        a.appellant?.let { "Applicant" to it },
-                        "Status" to (if (a.status == "concluded") "Concluded" else "Current"),
-                        a.outcome?.let { "Outcome" to it.replace('_', ' ').replaceFirstChar(Char::uppercase) },
-                        Dates.format(a.filed_date)?.let { "Filed" to it },
+                        a.tribunal_number?.let { FactRow("Matter", it) },
+                        a.appellant?.let { FactRow("Applicant", it) },
+                        FactRow("Status", if (a.status == "concluded") "Concluded" else "Current"),
+                        outcomeLabel?.let { FactRow("Outcome", it) },
+                        Dates.format(a.filed_date)?.let { FactRow("Filed", it) },
                         Dates.format(a.hearing_date)?.let { start ->
-                            "Hearing" to (Dates.format(a.hearing_end_date)?.let { "$start – $it" } ?: start)
+                            FactRow("Hearing", Dates.format(a.hearing_end_date)?.let { "$start – $it" } ?: start)
                         },
-                        Dates.format(a.concluded_date)?.let { "Concluded" to it },
+                        dueRow,
+                        Dates.format(a.concluded_date)?.let { FactRow("Concluded", it) },
                     ),
-                    link = a.tribunal_url?.let { "Tribunal page" to it },
+                    links = listOfNotNull(
+                        a.tribunalDecisionDocUrl()?.let { "Tribunal determination" to it },
+                        a.tribunal_url?.let { "Tribunal page" to it },
+                    ),
                 )
             }
         }
@@ -391,14 +415,14 @@ private fun Detail(vm: AppViewModel, m: MergerDetail, listState: LazyListState) 
                 SectionTitle("Federal Court judicial review")
                 InfoCard(
                     listOfNotNull(
-                        r.case_number?.let { "File" to it },
-                        r.applicant?.let { "Applicant" to it },
-                        r.court?.let { "Court" to it },
-                        "Status" to (if (r.status == "concluded") "Concluded" else "Current"),
-                        r.outcome?.let { "Outcome" to it.replace('_', ' ').replaceFirstChar(Char::uppercase) },
-                        Dates.format(r.filed_date)?.let { "Filed" to it },
+                        r.case_number?.let { FactRow("File", it) },
+                        r.applicant?.let { FactRow("Applicant", it) },
+                        r.court?.let { FactRow("Court", it) },
+                        FactRow("Status", if (r.status == "concluded") "Concluded" else "Current"),
+                        r.outcome?.let { FactRow("Outcome", it.replace('_', ' ').replaceFirstChar(Char::uppercase)) },
+                        Dates.format(r.filed_date)?.let { FactRow("Filed", it) },
                     ),
-                    link = r.case_url?.let { "Court file" to it },
+                    links = listOfNotNull(r.case_url?.let { "Court file" to it }),
                 )
             }
         }
@@ -409,6 +433,24 @@ private fun Detail(vm: AppViewModel, m: MergerDetail, listState: LazyListState) 
                 EventRow(events[i], last = i == events.lastIndex, withReasons = events[i] !== decision?.first) { url ->
                     openUrl(context, url)
                 }
+            }
+        }
+
+        if (m.same_party_mergers.isNotEmpty()) {
+            item { SectionTitle("Other matters between these parties") }
+            items(m.same_party_mergers, key = { "same-" + it.merger_id }) { s ->
+                val sub = listOfNotNull(
+                    s.label?.takeIf { it.isNotBlank() },
+                    s.merger_id,
+                    Dates.format(s.effective_notification_datetime)?.let { "Notified $it" },
+                ).joinToString(" · ")
+                ListRow(
+                    s.merger_name,
+                    sub,
+                    null,
+                    onClick = { vm.openRelatedMerger(s.merger_id) },
+                    leading = (s.accc_determination ?: s.status)?.let { { StatusBadge(it) } },
+                )
             }
         }
 
@@ -457,9 +499,12 @@ private fun headerColors(m: MergerDetail): Pair<Color, Color> {
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun Header(m: MergerDetail, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
     val input = m.outcomeInput()
     val header = input.headerStatus()
+    val decided = header?.decided == true
     val (bg, fg) = headerColors(m)
+    val tribunalDocUrl = remember(m) { m.tribunalDecisionDocUrl() }
     val statusLine = listOfNotNull(
         input.outcomeText(),
         input.stageLabel(),
@@ -507,62 +552,139 @@ private fun Header(m: MergerDetail, modifier: Modifier = Modifier) {
                 style = MaterialTheme.typography.headlineSmallEmphasized,
                 modifier = Modifier.padding(top = 8.dp).semantics { heading() },
             )
+            // The Tribunal's decision is the one that now stands, so its link
+            // stands out in the header (as on the site's MergerDetail).
+            if (tribunalDocUrl != null) {
+                Button(
+                    onClick = { openUrl(context, tribunalDocUrl) },
+                    colors = if (decided) {
+                        ButtonDefaults.buttonColors(containerColor = fg, contentColor = bg)
+                    } else {
+                        ButtonDefaults.buttonColors()
+                    },
+                    contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    modifier = Modifier.padding(top = 14.dp),
+                ) {
+                    Text("Tribunal determination")
+                    Spacer(Modifier.width(6.dp))
+                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                }
+            }
         }
     }
 }
 
+private data class FactRow(
+    val label: String,
+    val value: String,
+    val note: String? = null,
+    val url: String? = null,
+)
+
+private fun sameDay(a: String?, b: String?): Boolean =
+    a != null && b != null && a.take(10) == b.take(10)
+
 @Composable
 private fun Facts(m: MergerDetail) {
     val determinationDate = m.determination_publication_date
-    val facts = listOfNotNull(
-        Dates.format(m.effective_notification_datetime)?.let { (if (m.is_waiver) "Applied" else "Notified") to it },
+    val tribunalDecision = remember(m) { m.tribunalDecision() }
+    val facts = buildList {
+        Dates.format(m.effective_notification_datetime)?.let {
+            add(FactRow(if (m.is_waiver) "Applied" else "Notified", it))
+        }
         Dates.format(m.original_notification_datetime)
             ?.takeIf { m.original_notification_datetime?.take(10) != m.effective_notification_datetime?.take(10) }
-            ?.let { "First notified" to it },
+            ?.let { add(FactRow("First notified", it)) }
+        if (m.phase_1_determination == Status.REFERRED_TO_PHASE_2) {
+            Dates.format(m.phase_1_determination_date)?.let { add(FactRow("Referred to phase 2", it)) }
+        }
+        m.phase_2_determination?.let { det ->
+            add(FactRow("Phase 2 determination", det, Dates.format(m.phase_2_determination_date), m.phase2DeterminationDocUrl()))
+        }
+        Dates.format(m.public_benefit_application_date)?.let { add(FactRow("Public benefit application", it)) }
         // Almost always a week after notification, so only worth a row while it's still to come.
         m.consultation_response_due_date?.takeIf { (Dates.daysUntil(it) ?: -1) >= 0 }
-            ?.let(Dates::format)?.let { "Consultation responses due" to it },
-        if (determinationDate == null) {
-            Dates.format(m.end_of_determination_period)?.let { "Determination due" to it }
+            ?.let(Dates::format)?.let { add(FactRow("Consultation responses due", it)) }
+        if (tribunalDecision != null) {
+            // Two bodies have now decided, so name each rather than a bare "Determined".
+            // Leave out the ACCC row when it is the Phase 2 determination already listed above.
+            if (m.accc_determination != null && !(m.phase_2_determination != null &&
+                    sameDay(m.phase_2_determination_date, determinationDate))
+            ) {
+                add(FactRow("ACCC determination", m.accc_determination, Dates.format(determinationDate), m.determinationDocUrl()))
+            }
+            add(FactRow("Tribunal determination", tribunalDecision.outcome, Dates.format(tribunalDecision.date), m.tribunalDecisionDocUrl()))
+        } else if (determinationDate != null) {
+            Dates.format(determinationDate)?.let { add(FactRow("Determined", it)) }
         } else {
-            Dates.format(determinationDate)?.let { "Determined" to it }
-        },
+            val past = (Dates.daysUntil(m.end_of_determination_period) ?: 0) < 0 && m.status == Status.UNDER_ASSESSMENT
+            Dates.format(m.end_of_determination_period)?.let {
+                add(FactRow(if (past) "Determination was due" else "Determination due", it))
+            }
+        }
         m.phase_1_estimate?.takeIf { determinationDate == null && !m.is_waiver }?.expected_business_days?.let { days ->
             val range = m.phase_1_estimate.range_business_days.takeIf { it.size == 2 }?.let { " (${it[0]}–${it[1]})" } ?: ""
-            "Typical phase 1" to "$days business days$range"
-        },
-        m.phase_2_determination?.let { "Phase 2 determination" to it },
-        Dates.format(m.ceased_date)?.let { "Ceased" to it },
-        m.stage?.let { "Stage" to it },
-    )
+            add(FactRow("Typical phase 1", "$days business days$range"))
+        }
+        Dates.format(m.ceased_date)?.let { add(FactRow("Ceased", it)) }
+        m.stage?.let { add(FactRow("Stage", it)) }
+    }
     InfoCard(facts)
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun InfoCard(rows: List<Pair<String, String>>, link: Pair<String, String>? = null) {
+private fun InfoCard(rows: List<FactRow>, links: List<Pair<String, String>> = emptyList()) {
     val context = LocalContext.current
     Card(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
         modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 4.dp),
     ) {
         Column(Modifier.padding(vertical = 6.dp)) {
-            rows.forEachIndexed { i, (k, v) ->
+            rows.forEachIndexed { i, row ->
                 if (i > 0) HorizontalDivider(Modifier.padding(horizontal = 14.dp), color = MaterialTheme.colorScheme.surfaceContainerHigh)
-                Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
+                val rowModifier = if (row.url != null) {
+                    Modifier.fillMaxWidth().clickable(onClickLabel = "Open ${row.label} document") { openUrl(context, row.url) }
+                } else {
+                    Modifier.fillMaxWidth()
+                }
+                Row(rowModifier.padding(horizontal = 14.dp, vertical = 8.dp)) {
                     Text(
-                        k,
+                        row.label,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.weight(0.42f),
                     )
-                    Text(v, style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium, modifier = Modifier.weight(0.58f))
+                    Column(Modifier.weight(0.58f)) {
+                        Text(
+                            row.value,
+                            style = MaterialTheme.typography.bodySmall,
+                            fontWeight = if (row.url != null) FontWeight.SemiBold else FontWeight.Medium,
+                            color = if (row.url != null) MaterialTheme.colorScheme.primary else LocalContentColor.current,
+                        )
+                        row.note?.let { note ->
+                            Text(
+                                note,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.padding(top = 2.dp),
+                            )
+                        }
+                    }
                 }
             }
-            if (link != null) {
-                TextButton(onClick = { openUrl(context, link.second) }, modifier = Modifier.padding(horizontal = 4.dp)) {
-                    Text(link.first)
-                    Spacer(Modifier.width(4.dp))
-                    Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+            if (links.isNotEmpty()) {
+                FlowRow(
+                    Modifier.padding(horizontal = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    links.forEach { (label, url) ->
+                        TextButton(onClick = { openUrl(context, url) }) {
+                            Text(label)
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.AutoMirrored.Filled.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                    }
                 }
             }
         }

@@ -98,7 +98,9 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.foundation.BorderStroke
 import fyi.mergers.app.data.Dates
+import fyi.mergers.app.data.OutcomeInput
 import fyi.mergers.app.data.RecentEvent
 import fyi.mergers.app.data.RecentEventDays
 import fyi.mergers.app.data.RecentEventType
@@ -107,6 +109,8 @@ import fyi.mergers.app.data.StatusWindow
 import fyi.mergers.app.data.WindowDurations
 import fyi.mergers.app.data.Status
 import fyi.mergers.app.data.UpcomingEvent
+import fyi.mergers.app.data.outcomeText
+import fyi.mergers.app.ui.theme.AppealIndigo
 import fyi.mergers.app.ui.theme.isDarkTheme
 import fyi.mergers.app.ui.theme.eventTypeColors
 import fyi.mergers.app.ui.theme.recentEventColors
@@ -295,17 +299,51 @@ private fun DashboardContent(
         // own entries (list.json); one it doesn't have yet keeps its row, on a card.
         val cards = MergerCards(registerById, tracking, vm, toggleFollow)
         val notified = stats.recent_mergers.take(8)
+        val determinationKey: (RecentDetermination) -> String = { d ->
+            "d-${d.merger_id}-${d.determination_date}-${d.determination_type}"
+        }
         val determinationRow: @Composable (RecentDetermination) -> Unit = { d ->
-            ListRow(
-                title = d.merger_name,
-                subtitle = listOfNotNull(
+            val isTribunal = d.determination_type == "tribunal"
+            val effective = Status.effectiveDetermination(d.determination, d.appeal)
+            val outcomeLabel = effective.determination ?: d.determination
+            val conditional = outcomeLabel == Status.APPROVED &&
+                (effective.conditions ?: (d.has_conditions && d.determination == Status.APPROVED))
+            val subtitle = if (isTribunal) {
+                val input = OutcomeInput(
+                    status = Status.ASSESSMENT_COMPLETED,
+                    determination = d.determination,
+                    hasConditions = d.has_conditions,
+                    isWaiver = d.is_waiver,
+                    stage = d.stage,
+                    appeal = d.appeal,
+                    underAppeal = false,
+                )
+                listOfNotNull(input.outcomeText(), d.merger_id).joinToString(" · ")
+            } else {
+                listOfNotNull(
                     if (d.is_waiver) "Waiver" else d.stage?.split(" - ")?.first(),
                     d.merger_id,
-                ).joinToString(" · "),
-                trailing = Dates.format(d.determination_date, compact = true),
-                onClick = { vm.openMerger(d.merger_id) },
-                leading = { StatusGlyph(d.determination, conditions = d.has_conditions) },
-            )
+                ).joinToString(" · ")
+            }
+            val row: @Composable () -> Unit = {
+                ListRow(
+                    title = d.merger_name,
+                    subtitle = subtitle,
+                    trailing = Dates.format(d.determination_date, compact = true),
+                    onClick = { vm.openMerger(d.merger_id) },
+                    leading = { StatusGlyph(outcomeLabel, conditions = conditional, gavel = isTribunal) },
+                )
+            }
+            if (isTribunal) {
+                Card(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                    shape = MaterialTheme.shapes.large,
+                    colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainerLowest),
+                    border = BorderStroke(2.5.dp, AppealIndigo.fill),
+                ) { row() }
+            } else {
+                row()
+            }
         }
         val notifiedRow: @Composable (RecentMerger) -> Unit = { m ->
             ListRow(
@@ -319,9 +357,15 @@ private fun DashboardContent(
         if (determinations.isNotEmpty()) {
             stickyHeader(key = SectionHeaderPrefix + "Recent determinations") { StickyTitle("Recent determinations") }
             if (wide) {
-                mergerCards(determinations, { "d-" + it.merger_id }, { it.merger_id }, cards) { determinationRow(it) }
+                mergerCards(
+                    determinations,
+                    determinationKey,
+                    { it.merger_id },
+                    cards,
+                    isTribunal = { it.determination_type == "tribunal" },
+                ) { determinationRow(it) }
             } else {
-                items(determinations, key = { "d-" + it.merger_id }) { determinationRow(it) }
+                items(determinations, key = determinationKey) { determinationRow(it) }
             }
         }
         if (notified.isNotEmpty()) {
@@ -420,6 +464,7 @@ private fun <T> LazyListScope.mergerCards(
     key: (T) -> String,
     id: (T) -> String,
     cards: MergerCards,
+    isTribunal: (T) -> Boolean = { false },
     fallback: @Composable (T) -> Unit,
 ) {
     items(rows.chunked(2), key = { key(it.first()) }) { pair ->
@@ -438,6 +483,7 @@ private fun <T> LazyListScope.mergerCards(
                         onClick = { cards.vm.openMerger(mergerId) },
                         modifier = modifier,
                         onSwipe = { cards.toggleFollow(mergerId) },
+                        tribunalDecision = isTribunal(r),
                     )
                 } else {
                     Card(
@@ -521,6 +567,7 @@ private fun eventTypeIcon(type: String?): ImageVector = when (type) {
     "consultation_due", "public_benefit_response_due" -> Icons.Outlined.Forum
     "notice_of_competition_concerns" -> Icons.Outlined.WarningAmber
     "public_benefit_assessment", "tribunal_hearing", "federal_court_hearing" -> Icons.Outlined.Balance
+    "tribunal_decision_due" -> Icons.Outlined.Gavel
     else -> Icons.Outlined.Gavel
 }
 

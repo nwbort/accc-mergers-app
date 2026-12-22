@@ -24,12 +24,14 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Block
 import androidx.compose.material.icons.filled.Bookmark
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -113,6 +115,7 @@ import fyi.mergers.app.data.Status
 import fyi.mergers.app.data.headerStatus
 import fyi.mergers.app.data.outcomeInput
 import fyi.mergers.app.data.outcomeText
+import fyi.mergers.app.data.showsRefiledPill
 import fyi.mergers.app.ui.theme.AppealIndigo
 import fyi.mergers.app.ui.theme.RefiledAmber
 import fyi.mergers.app.ui.theme.StatusColors
@@ -288,9 +291,15 @@ fun outcomeShape(label: String?): RoundedPolygon = when (label) {
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun StatusGlyph(label: String?, modifier: Modifier = Modifier, conditions: Boolean = false, size: Dp = 32.dp) {
+fun StatusGlyph(
+    label: String?,
+    modifier: Modifier = Modifier,
+    conditions: Boolean = false,
+    size: Dp = 32.dp,
+    gavel: Boolean = false,
+) {
     val c = statusGlyphColors(label)
-    val icon = when (label) {
+    val icon = if (gavel) Icons.Outlined.Gavel else when (label) {
         Status.APPROVED, Status.NOT_OPPOSED, Status.APPROVED_WITH_CONDITIONS -> Icons.Filled.Check
         Status.NOT_APPROVED, Status.DECLINED -> Icons.Filled.Close
         Status.ASSESSMENT_CEASED -> Icons.Filled.Block
@@ -301,6 +310,7 @@ fun StatusGlyph(label: String?, modifier: Modifier = Modifier, conditions: Boole
     val words = listOfNotNull(
         label ?: "Unknown",
         "with conditions".takeIf { conditions && label == Status.APPROVED },
+        "Tribunal decision".takeIf { gavel },
     ).joinToString(" ")
     Box(
         modifier
@@ -351,14 +361,15 @@ fun MergerCard(
     modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     onSwipe: (() -> Unit)? = null,
+    tribunalDecision: Boolean = false,
 ) {
     if (onSwipe == null) {
-        MergerCardBody(m, followed, onClick, modifier, onLongClick, Modifier)
+        MergerCardBody(m, followed, onClick, modifier, onLongClick, Modifier, tribunalDecision)
         return
     }
     val key = m.outcomeInput().headerStatus()?.label ?: m.status
     SwipeToFollow(followed, onSwipe, modifier, MaterialTheme.shapes.large, statusGlyphColors(key).fill) { actions ->
-        MergerCardBody(m, followed, onClick, Modifier, onLongClick, actions)
+        MergerCardBody(m, followed, onClick, Modifier, onLongClick, actions, tribunalDecision)
     }
 }
 
@@ -474,6 +485,7 @@ private fun MergerCardBody(
     modifier: Modifier,
     onLongClick: (() -> Unit)?,
     actions: Modifier,
+    tribunalDecision: Boolean = false,
 ) {
     val input = m.outcomeInput()
     val header = input.headerStatus()
@@ -500,6 +512,7 @@ private fun MergerCardBody(
             .graphicsLayer { scaleX = squish; scaleY = squish },
         shape = MaterialTheme.shapes.large,
         colors = CardDefaults.cardColors(containerColor = tint),
+        border = if (tribunalDecision) BorderStroke(3.dp, AppealIndigo.fill) else null,
     ) {
         Box(
             actions.combinedClickable(
@@ -514,10 +527,15 @@ private fun MergerCardBody(
                 val flags = listOfNotNull(
                     ("Waiver" to WaiverAmber).takeIf { m.is_waiver },
                     ("Under appeal" to AppealIndigo).takeIf { m.under_appeal },
-                    ("Re-filed" to RefiledAmber).takeIf { m.is_refiled },
+                    ("Re-filed" to RefiledAmber).takeIf { m.showsRefiledPill() },
                 )
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    StatusGlyph(key, conditions = label.contains("conditions", ignoreCase = true), size = 30.dp)
+                    StatusGlyph(
+                        key,
+                        conditions = label.contains("conditions", ignoreCase = true),
+                        size = 30.dp,
+                        gavel = tribunalDecision,
+                    )
                     FlowRow(
                         Modifier.padding(start = 10.dp).weight(1f),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),

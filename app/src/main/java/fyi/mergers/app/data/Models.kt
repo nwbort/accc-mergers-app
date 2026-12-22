@@ -54,6 +54,22 @@ data class PartyPage(val id: String = "", val name: String = "")
 data class AnzsicCode(val code: String = "", val name: String = "")
 
 @Serializable
+data class TribunalListing(
+    val date: String? = null,
+    val time: String? = null,
+    val livestream_url: String? = null,
+)
+
+@Serializable
+data class TribunalDocument(
+    val date: String? = null,
+    val description: String? = null,
+    val filed_by: String? = null,
+    val url: String? = null,
+    val url_gh: String? = null,
+)
+
+@Serializable
 data class AppealSummary(
     val tribunal_number: String? = null,
     val tribunal_url: String? = null,
@@ -62,10 +78,15 @@ data class AppealSummary(
     val status: String? = null,
     val outcome: String? = null,
     val effective_determination: String? = null,
+    val effective_has_conditions: Boolean? = null,
     val filed_date: String? = null,
     val hearing_date: String? = null,
     val hearing_end_date: String? = null,
+    val listings: List<TribunalListing> = emptyList(),
+    val decision_due_date: String? = null,
+    val extension_days: Int? = null,
     val concluded_date: String? = null,
+    val documents: List<TribunalDocument> = emptyList(),
 )
 
 // ---- mergers/list.json ------------------------------------------------------
@@ -83,6 +104,7 @@ data class MergerSummary(
     val is_waiver: Boolean = false,
     val under_appeal: Boolean = false,
     val is_refiled: Boolean = false,
+    val is_refiling: Boolean = false,
     val reached_phase_2: Boolean = false,
     val effective_notification_datetime: String? = null,
     val determination_publication_date: String? = null,
@@ -134,6 +156,7 @@ data class MergerDetail(
     val merger_description: String? = null,
     val events: List<MergerEvent> = emptyList(),
     val similar_mergers: List<SimilarMerger> = emptyList(),
+    val same_party_mergers: List<SamePartyMerger> = emptyList(),
     val related_merger: RelatedMerger? = null,
     val comments: List<Comment> = emptyList(),
     val phase_1_estimate: Phase1Estimate? = null,
@@ -188,6 +211,17 @@ data class SimilarMerger(
     val merger_name: String = "",
     val accc_determination: String? = null,
     val status: String? = null,
+)
+
+@Serializable
+data class SamePartyMerger(
+    val merger_id: String,
+    val merger_name: String = "",
+    val is_waiver: Boolean = false,
+    val effective_notification_datetime: String? = null,
+    val accc_determination: String? = null,
+    val status: String? = null,
+    val label: String? = null,
 )
 
 @Serializable
@@ -292,9 +326,11 @@ data class RecentDetermination(
     val merger_name: String = "",
     val determination: String? = null,
     val determination_date: String? = null,
+    val determination_type: String? = null,
     val is_waiver: Boolean = false,
     val stage: String? = null,
     val has_conditions: Boolean = false,
+    val appeal: AppealSummary? = null,
 )
 
 // ---- analysis.json (only current_status, the /current-status page) --------
@@ -396,6 +432,8 @@ data class UpcomingEvent(
     val event_type_display: String? = null,
     val date: String? = null,
     val end_date: String? = null,
+    val time: String? = null,
+    val livestream_url: String? = null,
     val merger_id: String = "",
     val merger_name: String = "",
     val stage: String? = null,
@@ -439,6 +477,7 @@ data class Digest(
     val generated_at: String? = null,
     val period_start: String? = null,
     val period_end: String? = null,
+    val deals_decided_by_tribunal: List<DigestMerger> = emptyList(),
     val new_deals_notified: List<DigestMerger> = emptyList(),
     val deals_cleared: List<DigestMerger> = emptyList(),
     val deals_referred_to_phase_2: List<DigestMerger> = emptyList(),

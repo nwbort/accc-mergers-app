@@ -40,7 +40,7 @@ class ContrastTest {
     private val eventTypes = listOf(
         "consultation_due", "notice_of_competition_concerns", "public_benefit_assessment",
         "public_benefit_response_due", "determination_due", "tribunal_hearing",
-        "federal_court_hearing", "something_new",
+        "tribunal_decision_due", "federal_court_hearing", "something_new",
     )
 
     @Test

@@ -27,6 +27,8 @@ data class TrackedEvent(
     val short: String? = null,
     /** The last day of something spread over days (a Tribunal hearing); not part of the key. */
     val endDate: String? = null,
+    /** Time of day (24-hour Sydney HH:MM) for a single Tribunal sitting; not part of the key. */
+    val time: String? = null,
     /**
      * Keys this event may already have been seen or notified under: its key at
      * each date it carried before the ACCC re-uploaded its document and the
@@ -45,10 +47,11 @@ object TrackedEvents {
     /**
      * Relationships where the followed merger is the earlier matter and its
      * related merger the newer re-filed one. Following a declined waiver also
-     * follows the notification it was re-filed as; following the re-filing
-     * doesn't pull in the matter it superseded.
+     * follows the notification it was re-filed as (and a resubmitted matter its
+     * resubmission); following the re-filing doesn't pull in the matter it
+     * superseded.
      */
-    val FORWARD_REFILE = setOf("refiled_as", "suspended_refiled_as")
+    val FORWARD_REFILE = setOf("refiled_as", "suspended_refiled_as", "resubmitted_as")
 
     /**
      * An event's identity, the same string the site uses: merger, date and
@@ -98,15 +101,32 @@ object TrackedEvents {
         // this comes before the "already determined" guard below. A hearing over
         // several days stays until its last day has passed.
         val appeal = m.appeal
-        if (m.under_appeal && appeal?.hearing_date != null) {
-            val end = appeal.hearing_end_date?.takeIf { it > appeal.hearing_date }
-            if ((Dates.daysUntil(end ?: appeal.hearing_date) ?: -1) >= 0) {
+        if (m.under_appeal && appeal != null) {
+            if (appeal.hearing_date != null) {
+                val end = appeal.hearing_end_date?.takeIf { it > appeal.hearing_date }
+                if ((Dates.daysUntil(end ?: appeal.hearing_date) ?: -1) >= 0) {
+                    out += TrackedEvent(
+                        key(m.merger_id, appeal.hearing_date, "Tribunal hearing"),
+                        m.merger_id, m.merger_name, appeal.hearing_date, "Tribunal hearing", upcoming = true,
+                        endDate = end,
+                    )
+                }
+            }
+            // A further sitting listed after the hearing (e.g. a reserved decision
+            // handed down) is its own hearing event on its own day.
+            appeal.listings.forEach { listing ->
+                val date = listing.date ?: return@forEach
+                if (date == appeal.hearing_date) return@forEach
+                if ((Dates.daysUntil(date) ?: -1) < 0) return@forEach
                 out += TrackedEvent(
-                    key(m.merger_id, appeal.hearing_date, "Tribunal hearing"),
-                    m.merger_id, m.merger_name, appeal.hearing_date, "Tribunal hearing", upcoming = true,
-                    endDate = end,
+                    key(m.merger_id, date, "Tribunal hearing"),
+                    m.merger_id, m.merger_name, date, "Tribunal hearing", upcoming = true,
+                    time = listing.time,
                 )
             }
+            // The last day the Tribunal has to decide; an extension moves it and
+            // gives it a new key, just like the ACCC's own deadlines.
+            add(appeal.decision_due_date, "Tribunal decision due")
         }
         if (m.under_judicial_review) {
             m.judicial_reviews.filter { it.status != "concluded" }.forEach { review ->
