@@ -17,6 +17,7 @@ import fyi.mergers.app.data.partyPageUrl
 import fyi.mergers.app.data.IndustryDivisionFile
 import fyi.mergers.app.data.IndustryEntry
 import fyi.mergers.app.data.IndustryIndex
+import fyi.mergers.app.data.IndustryMatterType
 import fyi.mergers.app.data.Loaded
 import fyi.mergers.app.data.MergerDetail
 import fyi.mergers.app.data.MergerSummary
@@ -457,13 +458,16 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
         return now
     }
 
-    /** The industry list's search: name or code, every word. */
-    fun filterIndustries(all: List<IndustryEntry>, query: String): List<IndustryEntry> {
+    /** The industry list's search and type toggle: name or code, dropping zeros for the selected type. */
+    fun filterIndustries(
+        all: List<IndustryEntry>,
+        query: String,
+        type: IndustryMatterType = IndustryMatterType.ALL,
+    ): List<IndustryEntry> {
         val tokens = query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
         return all.filter { i ->
-            val text = "${i.name} ${i.code}".lowercase()
-            tokens.all { it in text }
-        }.sortedByDescending { it.merger_count }
+            type.count(i) > 0 && tokens.all { it in "${i.name} ${i.code}".lowercase() }
+        }.sortedByDescending { type.count(it) }
     }
 
     /** How many checks want the spinner up: a pull's and a quiet check's can overlap. */

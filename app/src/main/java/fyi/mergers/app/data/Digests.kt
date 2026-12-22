@@ -23,6 +23,10 @@ enum class DigestSection(
     val color: DigestColor,
     val pick: (Digest) -> List<DigestMerger>,
 ) {
+    TRIBUNAL_DECIDED(
+        "tribunal-decisions", "Decided by tribunal", "Decided by the Competition Tribunal",
+        DigestColor.TRIBUNAL_APPEAL, { it.deals_decided_by_tribunal },
+    ),
     NEW("new-mergers", "New deals notified", "New mergers", DigestColor.NEW_MERGER, { it.new_deals_notified }),
     CLEARED("mergers-approved", "Deals cleared", "Mergers approved", DigestColor.CLEARED, { it.deals_cleared }),
     CEASED("mergers-ceased", "Assessment ceased", "Assessment ceased", DigestColor.CEASED, { it.deals_assessment_ceased }),
@@ -86,6 +90,7 @@ object Digests {
 
     /** The sections that are last week's news, not what's still running: the hero's number and the headline's words. */
     private val NEWS = listOf(
+        DigestSection.TRIBUNAL_DECIDED to "decided by tribunal",
         DigestSection.NEW to "notified",
         DigestSection.CLEARED to "cleared",
         DigestSection.REFERRED to "to phase 2",
@@ -148,6 +153,22 @@ object Digests {
     private fun on(label: String, date: String?, missing: String = "N/A") = "$label ${Dates.format(date) ?: missing}"
 
     fun row(section: DigestSection, m: DigestMerger): DigestRow = when (section) {
+        DigestSection.TRIBUNAL_DECIDED -> {
+            val a = m.appeal
+            val (det, suffix, cond) = Status.effectiveDetermination(m.accc_determination, a)
+            val conditional = det == Status.APPROVED &&
+                (cond ?: (m.has_conditions && m.accc_determination == Status.APPROVED))
+            val stands = listOfNotNull(
+                det?.let { "$it${if (conditional) " with conditions" else ""}" },
+                suffix,
+            ).joinToString(" · ").ifEmpty { null }
+            DigestRow(
+                m,
+                listOf(on("Decided", a?.concluded_date)),
+                outcome = Status.appealOutcomeLabel(a?.outcome) ?: "Appeal concluded",
+                outcomeNote = listOfNotNull(stands, a?.tribunal_number).joinToString(" · ").ifEmpty { null },
+            )
+        }
         DigestSection.NEW -> DigestRow(
             m, listOf(on("Notified", m.effective_notification_datetime)), summary = firstParagraph(m.merger_description),
         )

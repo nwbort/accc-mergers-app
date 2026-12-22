@@ -1,5 +1,16 @@
 package fyi.mergers.app.data
 
+/** The standing determination after any concluded Tribunal appeal (resolveEffectiveDetermination). */
+data class EffectiveDetermination(
+    val determination: String?,
+    val appealSuffix: String?,
+    /** Non-null when a concluded Tribunal review decided conditions itself. */
+    val conditions: Boolean? = null,
+)
+
+/** The Tribunal's decision on a matter, or null while live, withdrawn, or absent. */
+data class TribunalDecision(val outcome: String, val date: String?)
+
 /**
  * The register's status, determination and phase labels, and how a matter's
  * outcome is read out of them. A port of the site's
@@ -29,10 +40,25 @@ object Status {
         "varied" to "varied on appeal",
     )
 
+    private val APPEAL_OUTCOME_LABELS = mapOf(
+        "affirmed" to "ACCC decision affirmed",
+        "set_aside" to "ACCC decision set aside",
+        "varied" to "ACCC decision varied",
+        "withdrawn" to "Appeal withdrawn",
+        "dismissed" to "Appeal dismissed",
+    )
+
+    /** Human-readable Tribunal outcome label (APPEAL_OUTCOME_LABELS in constants/appeal.js). */
+    fun appealOutcomeLabel(outcome: String?): String? = outcome?.let { APPEAL_OUTCOME_LABELS[it] }
+
     /** The determination that now stands, after any concluded Tribunal appeal. */
-    fun effectiveDetermination(determination: String?, appeal: AppealSummary?): Pair<String?, String?> {
+    fun effectiveDetermination(determination: String?, appeal: AppealSummary?): EffectiveDetermination {
         val concluded = appeal?.takeIf { it.status == "concluded" }
-        return (concluded?.effective_determination ?: determination) to concluded?.outcome?.let { APPEAL_SUFFIX[it] }
+        return EffectiveDetermination(
+            determination = concluded?.effective_determination ?: determination,
+            appealSuffix = concluded?.outcome?.let { APPEAL_SUFFIX[it] },
+            conditions = concluded?.effective_has_conditions,
+        )
     }
 
     /** What the status badge shows on a list entry, and what the status filter matches. */
@@ -63,12 +89,20 @@ fun MergerSummary.outcomeInput() = OutcomeInput(
     status, accc_determination, has_conditions, is_waiver, stage, appeal, under_appeal,
 )
 
+/**
+ * Whether a list entry wears the Re-filed pill (showsRefiledPill in
+ * utils/mergerListView.js): a matter later re-filed (is_refiled), or one that
+ * is itself a re-file (is_refiling) while it is under assessment.
+ */
+fun MergerSummary.showsRefiledPill(): Boolean =
+    is_refiled || (is_refiling && status == Status.UNDER_ASSESSMENT)
+
 /** The header line: what the matter is carrying, and whether it has finished. */
 data class HeaderStatus(val label: String, val appealSuffix: String?, val decided: Boolean)
 
 fun OutcomeInput.headerStatus(): HeaderStatus? {
     val ceased = status == Status.ASSESSMENT_CEASED
-    val (determination, suffix) = Status.effectiveDetermination(determination, appeal)
+    val (determination, suffix, _) = Status.effectiveDetermination(determination, appeal)
     if (status == Status.ASSESSMENT_COMPLETED || ceased) {
         if (determination != null && determination in setOf(
                 Status.APPROVED, Status.NOT_APPROVED, Status.NOT_OPPOSED, Status.DECLINED,
@@ -80,10 +114,39 @@ fun OutcomeInput.headerStatus(): HeaderStatus? {
     return HeaderStatus(label, null, false)
 }
 
+/**
+ * Whether [outcome], the one now standing, is a clearance with conditions.
+ * A concluded Tribunal review that settled the conditions itself speaks for
+ * them; otherwise the ACCC's own flag does, on its own clearance.
+ */
+fun OutcomeInput.isConditionalOutcome(outcome: String?): Boolean {
+    if (outcome != Status.APPROVED) return false
+    val (_, _, conditions) = Status.effectiveDetermination(determination, appeal)
+    return conditions ?: (hasConditions && determination == Status.APPROVED)
+}
+
+/**
+ * The Tribunal's decision on a matter, or null while a review is live, for one
+ * withdrawn (which decides nothing) and without one. Port of getTribunalDecision
+ * in utils/mergerOutcome.js.
+ */
+fun MergerDetail.tribunalDecision(): TribunalDecision? {
+    val a = appeal ?: return null
+    if (a.status != "concluded" || a.outcome.isNullOrBlank() || a.outcome == "withdrawn") return null
+    val stands = a.effective_determination
+    val outcome = if (!stands.isNullOrBlank()) {
+        val cond = if (outcomeInput().isConditionalOutcome(stands)) " with conditions" else ""
+        "$stands$cond"
+    } else {
+        Status.appealOutcomeLabel(a.outcome)
+    }
+    return outcome?.let { TribunalDecision(it, a.concluded_date) }
+}
+
 /** "Approved with conditions", "Not approved · confirmed on appeal". */
 fun OutcomeInput.outcomeText(): String? {
     val h = headerStatus() ?: return null
-    val conditions = hasConditions && determination == Status.APPROVED
+    val conditions = isConditionalOutcome(h.label)
     return buildString {
         append(h.label)
         if (conditions) append(" with conditions")
@@ -113,6 +176,92 @@ fun OutcomeInput.phaseStatus(): String? {
         "Under appeal".takeIf { underAppeal },
         "Under judicial review".takeIf { underJudicialReview },
     ).joinToString(" · ")
+}
+
+// ---- determination & Tribunal decision documents (utils/mergerOutcome.js) ---
+
+private fun latestMatchingEvent(events: List<MergerEvent>, predicate: (MergerEvent) -> Boolean): MergerEvent? =
+    events.filter(predicate).maxByOrNull { it.date.orEmpty() }
+
+/**
+ * The document that carries the ACCC's reasons: a Phase 2 matter publishes a
+ * separate statement of reasons, everything else puts them in the
+ * determination itself. Tribunal documents share the timeline and can be
+ * titled the same way, so they are left out.
+ */
+fun MergerDetail.determinationDocUrl(): String? {
+    val acccEvents = events.filter { !it.is_appeal }
+    if (phase_2_determination != null) {
+        val statement = latestMatchingEvent(acccEvents) { e ->
+            !e.url_gh.isNullOrBlank() && e.title?.contains("statement of reasons", ignoreCase = true) == true
+        }
+        if (statement != null) return documentUrl(statement.url_gh, null)
+    }
+    val det = latestMatchingEvent(acccEvents) { it.is_determination_event } ?: return null
+    return documentUrl(det.url_gh, null)
+}
+
+/**
+ * The same for the Phase 2 determination in particular, which on a matter that
+ * went on to the public benefit phase is not the latest one.
+ */
+fun MergerDetail.phase2DeterminationDocUrl(): String? {
+    if (phase_2_determination == null) return null
+    val applied = public_benefit_application_date
+    val scoped = events.filter { e ->
+        e.phase != "Public benefit" && !(applied != null && (e.date ?: "") > applied)
+    }
+    return copy(events = scoped).determinationDocUrl()
+}
+
+private val decisionWord = Regex("""\b(determination|decision|reasons|judgment)\b""", RegexOption.IGNORE_CASE)
+private val summaryWord = Regex("""\bsummary\b""", RegexOption.IGNORE_CASE)
+private val reasonsWord = Regex("""\breasons\b""", RegexOption.IGNORE_CASE)
+private val tribunalIssuer = Regex("""^[\s\-–—]*$|tribunal""", RegexOption.IGNORE_CASE)
+
+private fun decisionDocumentRank(description: String?): Int {
+    val d = description.orEmpty()
+    if (!decisionWord.containsMatchIn(d)) return 0
+    if (summaryWord.containsMatchIn(d)) return 1
+    return if (reasonsWord.containsMatchIn(d)) 3 else 2
+}
+
+/**
+ * The Tribunal's decision document on one of its matters (an entry of
+ * [MergerDetail.appeals]), or null while there isn't one. Links the summary
+ * until the full document is published, then that. Only documents from the day
+ * the matter concluded count, since interlocutory rulings can also be titled
+ * "Determination".
+ */
+fun AppealSummary.tribunalDecisionDocUrl(): String? {
+    if (status != "concluded" || concluded_date.isNullOrBlank() || outcome == "withdrawn") return null
+    val concluded = concluded_date.take(10)
+    data class Candidate(val url: String, val date: String, val rank: Int)
+    val best = documents.mapNotNull { doc ->
+        val resolved = documentUrl(doc.url_gh, doc.url) ?: return@mapNotNull null
+        val rank = if (tribunalIssuer.containsMatchIn(doc.filed_by.orEmpty())) {
+            decisionDocumentRank(doc.description)
+        } else 0
+        val day = doc.date.orEmpty().take(10)
+        if (rank == 0 || day < concluded) return@mapNotNull null
+        Candidate(resolved, day, rank)
+    }.sortedWith(compareByDescending<Candidate> { it.rank }.thenBy { it.date }).firstOrNull()
+    return best?.url
+}
+
+/**
+ * The document behind [tribunalDecision]: with several matters, one that
+ * reached the outcome the merger-level [MergerDetail.appeal] summary reports.
+ */
+fun MergerDetail.tribunalDecisionDocUrl(): String? {
+    if (tribunalDecision() == null) return null
+    val expectedOutcome = appeal?.outcome
+    for (a in appeals) {
+        if (a.outcome == expectedOutcome) {
+            a.tribunalDecisionDocUrl()?.let { return it }
+        }
+    }
+    return null
 }
 
 /** The merger list's phase filter, as on the site (utils/mergerFilters.js). */

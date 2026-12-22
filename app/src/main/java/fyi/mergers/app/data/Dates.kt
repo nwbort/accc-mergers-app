@@ -67,4 +67,23 @@ object Dates {
             else -> "${-n} days ago"
         }
     }
+
+    private val sittingTime = Regex("^(\\d{1,2}):(\\d{2})$")
+    private val zoneShort = DateTimeFormatter.ofPattern("zzz", Locale.forLanguageTag("en-AU"))
+
+    /**
+     * How a Tribunal sitting's time of day reads: "14:15" on "2026-12-22" -> "2:15 pm AEDT".
+     * Port of the site's formatSittingTime (utils/dates.js): Sydney time, naming the
+     * zone for that day so a winter sitting reads AEST.
+     */
+    fun formatSittingTime(date: String?, time: String?): String? {
+        val m = time?.let { sittingTime.matchEntire(it.trim()) } ?: return null
+        val hours = m.groupValues[1].toInt()
+        val minutes = m.groupValues[2]
+        val clock = "${if (hours % 12 == 0) 12 else hours % 12}:$minutes ${if (hours < 12) "am" else "pm"}"
+        val zone = day(date)?.let { d ->
+            runCatching { zoneShort.format(d.atTime(12, 0).atZone(SYDNEY)) }.getOrNull()
+        }
+        return if (zone != null) "$clock $zone" else clock
+    }
 }

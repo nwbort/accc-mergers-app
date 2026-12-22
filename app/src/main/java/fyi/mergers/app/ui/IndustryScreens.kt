@@ -45,9 +45,11 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.IconButtonDefaults
 import androidx.compose.material3.FilledTonalIconToggleButton
+import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -61,6 +63,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -68,6 +71,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import fyi.mergers.app.data.IndustryEntry
+import fyi.mergers.app.data.IndustryMatterType
 import fyi.mergers.app.data.IndustryNode
 import fyi.mergers.app.data.IndustryPhase
 import fyi.mergers.app.data.IndustryRef
@@ -85,7 +89,7 @@ import java.util.Locale
  * Every ANZSIC code a merger has been tagged with, most mergers first, as the
  * site's /industries table: a search box and each one's share of all reviews.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun IndustriesScreen(vm: AppViewModel) {
     val state by vm.industries.collectAsStateWithLifecycle()
@@ -93,10 +97,18 @@ fun IndustriesScreen(vm: AppViewModel) {
     LaunchedEffect(Unit) { vm.loadIndustries() }
 
     var query by rememberSaveable { mutableStateOf("") }
+    var matterType by rememberSaveable { mutableStateOf(IndustryMatterType.ALL) }
     val index = state.value
-    val shown = remember(index, query) { index?.let { vm.filterIndustries(it.industries, query) }.orEmpty() }
+    val activeType = if (index?.hasTypeSplit == true) matterType else IndustryMatterType.ALL
+    val allOfType = remember(index, activeType) {
+        index?.industries?.count { activeType.count(it) > 0 } ?: 0
+    }
+    val shown = remember(index, query, activeType) {
+        index?.let { vm.filterIndustries(it.industries, query, activeType) }.orEmpty()
+    }
+    val total = index?.let { activeType.total(it) } ?: 0
     // The bars are scaled to the biggest industry shown: none comes near 100%.
-    val max = shown.maxOfOrNull { it.merger_count }?.coerceAtLeast(1) ?: 1
+    val max = shown.maxOfOrNull { activeType.count(it) }?.coerceAtLeast(1) ?: 1
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -110,9 +122,31 @@ fun IndustriesScreen(vm: AppViewModel) {
     ) { padding ->
         Column(Modifier.padding(padding)) {
             Box(Modifier.readableWidth()) { SearchField(query, { query = it }, "Search by industry name or code") }
+            if (index?.hasTypeSplit == true) {
+                Row(
+                    Modifier.fillMaxWidth().readableWidth().padding(horizontal = 16.dp, vertical = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(ButtonGroupDefaults.ConnectedSpaceBetween),
+                ) {
+                    val options = IndustryMatterType.entries
+                    options.forEachIndexed { i, option ->
+                        ToggleButton(
+                            checked = option == activeType,
+                            onCheckedChange = { matterType = option },
+                            shapes = when (i) {
+                                0 -> ButtonGroupDefaults.connectedLeadingButtonShapes()
+                                options.lastIndex -> ButtonGroupDefaults.connectedTrailingButtonShapes()
+                                else -> ButtonGroupDefaults.connectedMiddleButtonShapes()
+                            },
+                            modifier = Modifier.weight(1f).semantics { role = Role.RadioButton },
+                        ) {
+                            Text(option.label, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
             if (index != null) {
                 Text(
-                    "${shown.size} of ${index.industries.size} industries · ${index.total_mergers} reviews",
+                    "${shown.size} of $allOfType industries · $total ${activeType.noun}",
                     style = MaterialTheme.typography.labelMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                     modifier = Modifier.readableWidth().padding(horizontal = 16.dp, vertical = 4.dp),
@@ -131,7 +165,8 @@ fun IndustriesScreen(vm: AppViewModel) {
                         items(shown, key = { it.code }) { i ->
                             IndustryRow(
                                 i,
-                                total = index.total_mergers,
+                                count = activeType.count(i),
+                                total = total,
                                 max = max,
                                 followed = tracking.isIndustryTracked(i.code),
                                 onClick = { vm.openIndustry(i.code) },
@@ -145,9 +180,9 @@ fun IndustriesScreen(vm: AppViewModel) {
 }
 
 @Composable
-private fun IndustryRow(i: IndustryEntry, total: Int, max: Int, followed: Boolean, onClick: () -> Unit) {
+private fun IndustryRow(i: IndustryEntry, count: Int, total: Int, max: Int, followed: Boolean, onClick: () -> Unit) {
     // A merger can sit in several industries, so these sum to more than 100%.
-    val share = if (total > 0) i.merger_count * 100.0 / total else 0.0
+    val share = if (total > 0) count * 100.0 / total else 0.0
     Column(
         Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
     ) {
@@ -177,13 +212,13 @@ private fun IndustryRow(i: IndustryEntry, total: Int, max: Int, followed: Boolea
                 modifier = Modifier.width(40.dp),
             )
             LinearProgressIndicator(
-                progress = { i.merger_count.toFloat() / max },
+                progress = { count.toFloat() / max },
                 drawStopIndicator = {},
                 gapSize = 0.dp,
                 modifier = Modifier.weight(1f),
             )
             Text(
-                "${i.merger_count} · ${"%.1f".format(Locale.ROOT, share)}%",
+                "$count · ${"%.1f".format(Locale.ROOT, share)}%",
                 style = MaterialTheme.typography.labelSmall,
                 fontWeight = FontWeight.SemiBold,
                 modifier = Modifier.padding(start = 10.dp),

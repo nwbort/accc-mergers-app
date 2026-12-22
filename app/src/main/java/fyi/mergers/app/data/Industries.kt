@@ -13,10 +13,41 @@ data class IndustryIndex(
     val industries: List<IndustryEntry> = emptyList(),
     /** Distinct mergers: a merger tagged with two codes counts once here, twice in the entries. */
     val total_mergers: Int = 0,
-)
+    val total_notifications: Int? = null,
+    val total_waivers: Int? = null,
+) {
+    /** Whether the payload splits notifications and waivers (added Dec 2026). */
+    val hasTypeSplit: Boolean get() = total_notifications != null || total_waivers != null
+}
 
 @Serializable
-data class IndustryEntry(val code: String = "", val name: String = "", val merger_count: Int = 0)
+data class IndustryEntry(
+    val code: String = "",
+    val name: String = "",
+    val merger_count: Int = 0,
+    val notification_count: Int? = null,
+    val waiver_count: Int? = null,
+)
+
+/** The all / notifications / waivers toggle on the industries screen (Industries.jsx). */
+enum class IndustryMatterType(val label: String, val noun: String) {
+    ALL("All", "reviews"),
+    NOTIFICATIONS("Notifications", "notifications"),
+    WAIVERS("Waivers", "waivers"),
+    ;
+
+    fun count(entry: IndustryEntry): Int = when (this) {
+        ALL -> entry.merger_count
+        NOTIFICATIONS -> entry.notification_count ?: entry.merger_count
+        WAIVERS -> entry.waiver_count ?: entry.merger_count
+    }
+
+    fun total(index: IndustryIndex): Int = when (this) {
+        ALL -> index.total_mergers
+        NOTIFICATIONS -> index.total_notifications ?: index.industries.sumOf(::count)
+        WAIVERS -> index.total_waivers ?: index.industries.sumOf(::count)
+    }
+}
 
 // ---- industries/{division}.json ---------------------------------------------
 

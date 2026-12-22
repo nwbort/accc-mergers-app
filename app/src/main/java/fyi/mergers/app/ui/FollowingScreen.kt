@@ -153,9 +153,13 @@ fun FollowingScreen(vm: AppViewModel) {
                     stickyHeader { StickyTitle("Coming up") }
                     count += upcoming.size
                     items(upcoming, key = { "up-" + it.key }) { e ->
+                        val whenText = listOfNotNull(
+                            Dates.formatSittingTime(e.date, e.time),
+                            Dates.upcoming(e.date, e.endDate),
+                        ).joinToString(" · ")
                         ListRow(
                             title = e.mergerName,
-                            subtitle = "${e.title} · ${Dates.upcoming(e.date, e.endDate)}",
+                            subtitle = listOfNotNull(e.title, whenText.ifEmpty { null }).joinToString(" · "),
                             trailing = Dates.span(e.date, e.endDate, compact = true),
                             onClick = { vm.openMerger(e.mergerId) },
                         )

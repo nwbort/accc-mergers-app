@@ -56,6 +56,15 @@ import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import fyi.mergers.app.data.AppealSummary
+import fyi.mergers.app.data.IndustryEntry
+import fyi.mergers.app.data.IndustryMatterType
+import fyi.mergers.app.data.MergerSummary
+import fyi.mergers.app.data.RelatedMerger
+import fyi.mergers.app.data.TribunalDocument
+import fyi.mergers.app.data.TribunalListing
+import fyi.mergers.app.data.UpcomingEvent
+import fyi.mergers.app.data.determinationDocUrl
 import fyi.mergers.app.data.displayNames
 import fyi.mergers.app.data.displayParties
 import fyi.mergers.app.data.PartyName
@@ -63,6 +72,10 @@ import fyi.mergers.app.data.PartyShardFile
 import fyi.mergers.app.data.PartyShards
 import fyi.mergers.app.data.PartyPage
 import fyi.mergers.app.data.Party
+import fyi.mergers.app.data.phase2DeterminationDocUrl
+import fyi.mergers.app.data.showsRefiledPill
+import fyi.mergers.app.data.tribunalDecision
+import fyi.mergers.app.data.tribunalDecisionDocUrl
 import fyi.mergers.app.notify.Notifier
 
 /** The rules ported from the site, checked against the real data snapshot. */
@@ -760,5 +773,213 @@ class LogicTest {
         assertEquals("A quiet week: nothing filed or decided", Digests.headline(Digest()))
         assertEquals("2–8 November 2026", Digests.period(Digest(period_start = "2026-11-02T00:00:00+11:00", period_end = "2026-11-08T23:59:59+11:00")))
         assertEquals(DigestSection.REFERRED, DigestSection.byId("mergers-referred"))
+    }
+
+    @Test
+    fun tribunal_decision_outcomes_and_conditions() {
+        val base = MergerDetail(
+            merger_id = "MN-01068",
+            merger_name = "Coles – Kalgoorlie",
+            status = Status.ASSESSMENT_COMPLETED,
+            accc_determination = Status.NOT_APPROVED,
+            stage = "Phase 2 - detailed assessment",
+            has_conditions = false,
+        )
+        fun concluded(appeal: AppealSummary) = base.copy(appeal = appeal.copy(status = "concluded", concluded_date = "2026-12-22"))
+
+        // Refusal affirmed
+        val affirmed = concluded(AppealSummary(outcome = "affirmed", effective_determination = Status.NOT_APPROVED))
+        assertEquals("Not approved · confirmed on appeal", affirmed.outcomeInput().outcomeText())
+        assertEquals("Not approved", affirmed.tribunalDecision()?.outcome)
+
+        // Refusal set aside and cleared
+        val cleared = concluded(AppealSummary(outcome = "set_aside", effective_determination = Status.APPROVED))
+        assertEquals("Approved · on appeal", cleared.outcomeInput().outcomeText())
+        assertEquals("Approved", cleared.tribunalDecision()?.outcome)
+        assertEquals("2026-12-22", cleared.tribunalDecision()?.date)
+
+        // Tribunal imposes conditions on a refusal set aside
+        val imposed = concluded(
+            AppealSummary(outcome = "set_aside", effective_determination = Status.APPROVED, effective_has_conditions = true),
+        )
+        assertEquals("Approved with conditions · on appeal", imposed.outcomeInput().outcomeText())
+        assertEquals("Approved with conditions", imposed.tribunalDecision()?.outcome)
+
+        // Tribunal varies conditions away on an ACCC conditional clearance
+        val conditional = base.copy(accc_determination = Status.APPROVED, has_conditions = true)
+        assertEquals("Approved with conditions", conditional.outcomeInput().outcomeText())
+        val varied = conditional.copy(
+            appeal = AppealSummary(
+                status = "concluded", outcome = "varied", concluded_date = "2026-12-22",
+                effective_determination = Status.APPROVED, effective_has_conditions = false,
+            ),
+        )
+        assertEquals("Approved · varied on appeal", varied.outcomeInput().outcomeText())
+        assertEquals("Approved", varied.tribunalDecision()?.outcome)
+
+        // Withdrawn or live appeal produces no Tribunal decision
+        assertNull(concluded(AppealSummary(outcome = "withdrawn")).tribunalDecision())
+        assertNull(base.copy(appeal = AppealSummary(status = "current")).tribunalDecision())
+    }
+
+    @Test
+    fun tribunal_and_accc_determination_doc_urls() {
+        fun doc(date: String, desc: String, urlGh: String, filedBy: String = "-") =
+            TribunalDocument(date = date, description = desc, url_gh = urlGh, filed_by = filedBy)
+        val early = listOf(
+            doc("2026-09-24", "Determination", "/interlocutory.pdf"),
+            doc("2026-07-15", "Application for review", "/application.pdf", "Coles Supermarkets"),
+        )
+        val summary = doc("2026-12-22", "Summary of Determination", "/summary.pdf")
+        fun appeal(docs: List<TribunalDocument>, status: String = "concluded", outcome: String = "set_aside") =
+            AppealSummary(status = status, outcome = outcome, concluded_date = "2026-12-22", documents = docs)
+
+        // Summary until full determination or reasons appear
+        assertEquals("https://mergers.fyi/summary.pdf?raw=1", appeal(listOf(summary) + early).tribunalDecisionDocUrl())
+        assertEquals(
+            "https://mergers.fyi/full.pdf?raw=1",
+            appeal(listOf(summary, doc("2026-12-22", "Determination", "/full.pdf")) + early).tribunalDecisionDocUrl(),
+        )
+        // Prefers reasons over bare determination, and earliest between equal ranks
+        assertEquals(
+            "https://mergers.fyi/reasons.pdf?raw=1",
+            appeal(
+                listOf(
+                    doc("2027-02-10", "Reasons for determination", "/costs.pdf"),
+                    doc("2026-12-22", "Reasons for determination", "/reasons.pdf"),
+                    doc("2026-12-22", "Determination", "/determination.pdf"),
+                ),
+            ).tribunalDecisionDocUrl(),
+        )
+        // Ignores directions, party docs, earlier interlocutory rulings, live/withdrawn appeals
+        assertNull(
+            appeal(
+                listOf(
+                    doc("2026-12-23", "Directions", "/directions.pdf"),
+                    doc("2026-12-23", "Submissions on the determination", "/party.pdf", "Coles Supermarkets"),
+                ) + early,
+            ).tribunalDecisionDocUrl(),
+        )
+        assertNull(appeal(listOf(summary), status = "current").tribunalDecisionDocUrl())
+        assertNull(appeal(listOf(summary), outcome = "withdrawn").tribunalDecisionDocUrl())
+
+        // Merger-level lookup picks the appeal matching merger.appeal.outcome, and ACCC lookup ignores appeal events
+        val m = MergerDetail(
+            merger_id = "MN-01068",
+            status = Status.ASSESSMENT_COMPLETED,
+            accc_determination = Status.NOT_APPROVED,
+            phase_2_determination = Status.NOT_APPROVED,
+            public_benefit_application_date = "2026-08-01",
+            events = listOf(
+                MergerEvent(date = "2026-06-30", title = "Phase 2 Determination - Statement of Reasons", url_gh = "/p2-reasons.pdf", phase = "Phase 2"),
+                MergerEvent(date = "2026-10-01", title = "Public benefit Statement of Reasons", url_gh = "/pb-reasons.pdf", phase = "Public benefit"),
+                MergerEvent(date = "2026-12-22", title = "Statement of Reasons", url_gh = "/tribunal-reasons.pdf", is_appeal = true),
+            ),
+            appeal = AppealSummary(status = "concluded", outcome = "set_aside", effective_determination = Status.APPROVED, concluded_date = "2026-12-22"),
+            appeals = listOf(
+                appeal(listOf(summary), outcome = "dismissed"),
+                appeal(listOf(doc("2026-12-22", "Determination", "/deciding.pdf")), outcome = "set_aside"),
+            ),
+        )
+        assertEquals("https://mergers.fyi/pb-reasons.pdf?raw=1", m.determinationDocUrl())
+        assertEquals("https://mergers.fyi/p2-reasons.pdf?raw=1", m.phase2DeterminationDocUrl())
+        assertEquals("https://mergers.fyi/deciding.pdf?raw=1", m.tribunalDecisionDocUrl())
+    }
+
+    @Test
+    fun tribunal_listings_decision_due_and_resubmitted_tracking() {
+        // Pinned today is 2026-11-06
+        val m = MergerDetail(
+            merger_id = "MN-01068",
+            merger_name = "Coles – Kalgoorlie",
+            status = Status.ASSESSMENT_COMPLETED,
+            accc_determination = Status.NOT_APPROVED,
+            under_appeal = true,
+            appeal = AppealSummary(
+                status = "current",
+                hearing_date = "2026-11-09",
+                hearing_end_date = "2026-11-19",
+                listings = listOf(
+                    TribunalListing(date = "2026-11-09", time = "10:15"), // same day as hearing_date -> skipped
+                    TribunalListing(date = "2026-12-22", time = "14:15"),
+                    TribunalListing(date = "2026-11-01", time = "10:00"), // past -> skipped
+                ),
+                decision_due_date = "2027-01-11",
+            ),
+            related_merger = RelatedMerger(merger_id = "WA-95049", relationship = "resubmitted_as"),
+        )
+        val upcoming = TrackedEvents.upcoming(m)
+        assertEquals(
+            listOf(
+                Triple("Tribunal hearing", "2026-11-09", null),
+                Triple("Tribunal hearing", "2026-12-22", "14:15"),
+                Triple("Tribunal decision due", "2027-01-11", null),
+            ),
+            upcoming.map { Triple(it.title, it.date, it.time) },
+        )
+        assertEquals("WA-95049", TrackedEvents.forwardRefile(m))
+
+        // Sitting times name Sydney's DST zone for the date
+        assertEquals("2:15 pm AEDT", Dates.formatSittingTime("2026-12-22", "14:15"))
+        assertEquals("10:00 am AEST", Dates.formatSittingTime("2026-07-15", "10:00"))
+        assertNull(Dates.formatSittingTime("2026-12-22", "invalid"))
+
+        // UpcomingEvent detail includes sitting time and tribunal_decision_due belongs to HEARING
+        val sittingEvent = UpcomingEvent(
+            type = "tribunal_hearing",
+            event_type_display = "Tribunal hearing",
+            date = "2026-12-22T12:00:00Z",
+            time = "14:15",
+            merger_id = "MN-01068",
+        )
+        assertEquals("Tribunal hearing · 2:15 pm AEDT", Upcoming.detail(sittingEvent))
+        assertEquals(EventKind.HEARING, EventKind.of("tribunal_decision_due"))
+    }
+
+    @Test
+    fun digest_tribunal_decisions_lead_the_week() {
+        val coles = DigestMerger(
+            merger_id = "MN-01068",
+            merger_name = "Coles – Kalgoorlie",
+            accc_determination = Status.NOT_APPROVED,
+            appeal = AppealSummary(
+                status = "concluded",
+                outcome = "set_aside",
+                effective_determination = Status.APPROVED,
+                concluded_date = "2026-12-22",
+                tribunal_number = "ACT 1 of 2026",
+            ),
+        )
+        val d = digest().copy(deals_decided_by_tribunal = listOf(coles))
+        assertEquals(DigestSection.TRIBUNAL_DECIDED, Digests.sections(d).first().first)
+        assertEquals(DigestSection.TRIBUNAL_DECIDED, DigestSection.byId("tribunal-decisions"))
+        assertTrue(Digests.headline(d).startsWith("1 decided by tribunal · "))
+        val row = Digests.row(DigestSection.TRIBUNAL_DECIDED, coles)
+        assertEquals(listOf("Decided 22 Dec 2026"), row.facts)
+        assertEquals("ACCC decision set aside", row.outcome)
+        assertEquals("Approved · on appeal · ACT 1 of 2026", row.outcomeNote)
+    }
+
+    @Test
+    fun refiled_pill_and_industry_matter_type() {
+        assertTrue(MergerSummary("WA-1", status = Status.ASSESSMENT_COMPLETED, is_refiled = true).showsRefiledPill())
+        assertTrue(MergerSummary("MN-1", status = Status.UNDER_ASSESSMENT, is_refiling = true).showsRefiledPill())
+        assertFalse(MergerSummary("MN-1", status = Status.ASSESSMENT_COMPLETED, is_refiling = true).showsRefiledPill())
+        assertFalse(MergerSummary("MN-2", status = Status.UNDER_ASSESSMENT).showsRefiledPill())
+
+        val idx = IndustryIndex(
+            industries = listOf(
+                IndustryEntry("6240", "Financial Asset Investing", merger_count = 10, notification_count = 2, waiver_count = 8),
+                IndustryEntry("4110", "Supermarkets", merger_count = 5, notification_count = 5, waiver_count = 0),
+            ),
+            total_mergers = 15,
+            total_notifications = 7,
+            total_waivers = 8,
+        )
+        assertTrue(idx.hasTypeSplit)
+        assertEquals(7, IndustryMatterType.NOTIFICATIONS.total(idx))
+        assertEquals(8, IndustryMatterType.WAIVERS.total(idx))
+        assertEquals(5, IndustryMatterType.NOTIFICATIONS.count(idx.industries[1]))
+        assertEquals(0, IndustryMatterType.WAIVERS.count(idx.industries[1]))
     }
 }

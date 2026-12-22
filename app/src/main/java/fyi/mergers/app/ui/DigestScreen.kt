@@ -36,6 +36,7 @@ import androidx.compose.material.icons.outlined.Block
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Close
 import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Gavel
 import androidx.compose.material.icons.outlined.HourglassTop
 import androidx.compose.material.icons.outlined.NewReleases
 import androidx.compose.material.icons.outlined.Newspaper
@@ -446,12 +447,13 @@ private fun DigestSection.shape(): RoundedPolygon = when (this) {
     DigestSection.DECLINED -> MaterialShapes.Cookie4Sided
     DigestSection.CEASED -> MaterialShapes.Gem
     DigestSection.TO_PUBLIC_BENEFIT -> MaterialShapes.Clover4Leaf
-    DigestSection.APPEALED, DigestSection.ONGOING_APPEALS -> MaterialShapes.Pentagon
+    DigestSection.TRIBUNAL_DECIDED, DigestSection.APPEALED, DigestSection.ONGOING_APPEALS -> MaterialShapes.Pentagon
     DigestSection.REFERRED, DigestSection.ONGOING_PHASE_1, DigestSection.ONGOING_PHASE_2,
     DigestSection.ONGOING_PUBLIC_BENEFIT -> MaterialShapes.Cookie12Sided
 }
 
 private val DigestSection.icon: ImageVector get() = when (this) {
+    DigestSection.TRIBUNAL_DECIDED -> Icons.Outlined.Gavel
     DigestSection.NEW -> Icons.Outlined.NewReleases
     DigestSection.CLEARED -> Icons.Outlined.Check
     DigestSection.DECLINED -> Icons.Outlined.Close

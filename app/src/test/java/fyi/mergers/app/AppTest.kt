@@ -57,11 +57,21 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.work.ListenableWorker
 import androidx.work.testing.TestListenableWorkerBuilder
 import androidx.work.testing.WorkManagerTestInitHelper
+import fyi.mergers.app.data.AppealSummary
+import fyi.mergers.app.data.Digest
+import fyi.mergers.app.data.DigestMerger
 import fyi.mergers.app.data.IndustryDivisionFile
+import fyi.mergers.app.data.IndustryEntry
+import fyi.mergers.app.data.IndustryIndex
 import fyi.mergers.app.data.IndustryMerger
 import fyi.mergers.app.data.MergerDetail
 import fyi.mergers.app.data.MergerEvent
 import fyi.mergers.app.data.MergersJson
+import fyi.mergers.app.data.RecentDetermination
+import fyi.mergers.app.data.SamePartyMerger
+import fyi.mergers.app.data.Stats
+import fyi.mergers.app.data.Status
+import fyi.mergers.app.data.TribunalDocument
 import fyi.mergers.app.tracking.TrackedEvents
 import fyi.mergers.app.notify.CheckWorker
 import fyi.mergers.app.notify.Push
@@ -750,6 +760,118 @@ class AppTest {
         // Taking the widget off the home screen forgets its settings.
         UpcomingWidget().onDeleted(app, intArrayOf(widgetId))
         assertEquals(UpcomingConfig(), WidgetPrefs.upcoming(app, widgetId))
+
+        // Concluded Tribunal decision: header pill, Facts rows, Tribunal review, same-party matters,
+        // framed Dashboard recent determination, Digest leading section, and Industries type toggle.
+        val decidedAppeal = AppealSummary(
+            tribunal_number = "ACT 1 of 2026",
+            tribunal_url = "https://www.competitiontribunal.gov.au/current-matters/act-1-of-2026",
+            appeal_type = "party_denial",
+            appellant = "Coles",
+            status = "concluded",
+            outcome = "set_aside",
+            effective_determination = Status.APPROVED,
+            filed_date = "2026-07-15",
+            concluded_date = "2026-12-22",
+            documents = listOf(
+                TribunalDocument(
+                    date = "2026-12-22",
+                    description = "Summary of Determination",
+                    filed_by = "Tribunal",
+                    url_gh = "/mergers/MN-01068/2026ACOMPT0004.pdf",
+                ),
+            ),
+        )
+        val colesDecided = MergersJson.decodeFromString(MergerDetail.serializer(), Fixtures.read("mergers/MN-01068.json")!!)
+            .copy(
+                under_appeal = false,
+                appeal = decidedAppeal,
+                appeals = listOf(decidedAppeal),
+                same_party_mergers = listOf(
+                    SamePartyMerger(
+                        merger_id = "WA-55004",
+                        merger_name = "Coles – earlier Kalgoorlie site",
+                        is_waiver = true,
+                        effective_notification_datetime = "2025-05-01T12:00:00Z",
+                        accc_determination = Status.APPROVED,
+                        label = "Earlier site",
+                    ),
+                ),
+            )
+        Fixtures.overrides["mergers/MN-01068.json"] = MergersJson.encodeToString(MergerDetail.serializer(), colesDecided)
+        val statsWithTribunal = MergersJson.decodeFromString(Stats.serializer(), Fixtures.read("stats.json")!!).let { s ->
+            s.copy(
+                recent_determinations = listOf(
+                    RecentDetermination(
+                        merger_id = "MN-01068",
+                        merger_name = colesDecided.merger_name,
+                        determination = Status.APPROVED,
+                        determination_date = "2026-12-22T12:00:00Z",
+                        determination_type = "tribunal",
+                        stage = colesDecided.stage,
+                        appeal = decidedAppeal,
+                    ),
+                ) + s.recent_determinations,
+            )
+        }
+        Fixtures.overrides["stats.json"] = MergersJson.encodeToString(Stats.serializer(), statsWithTribunal)
+        val digestWithTribunal = MergersJson.decodeFromString(Digest.serializer(), Fixtures.read("digest.json")!!).let { d ->
+            d.copy(
+                deals_decided_by_tribunal = listOf(
+                    DigestMerger(
+                        merger_id = "MN-01068",
+                        merger_name = colesDecided.merger_name,
+                        accc_determination = Status.NOT_APPROVED,
+                        appeal = decidedAppeal,
+                    ),
+                ),
+            )
+        }
+        Fixtures.overrides["digest.json"] = MergersJson.encodeToString(Digest.serializer(), digestWithTribunal)
+        val splitIndustries = IndustryIndex(
+            industries = listOf(
+                IndustryEntry("6240", "Financial Asset Investing", merger_count = 295, notification_count = 74, waiver_count = 221),
+                IndustryEntry("4110", "Supermarket and Grocery Stores", merger_count = 40, notification_count = 17, waiver_count = 23),
+                IndustryEntry("9999", "Notifications Only Sector", merger_count = 5, notification_count = 5, waiver_count = 0),
+            ),
+            total_mergers = 340,
+            total_notifications = 96,
+            total_waivers = 244,
+        )
+        Fixtures.overrides["industries.json"] = MergersJson.encodeToString(IndustryIndex.serializer(), splitIndustries)
+
+        compose.runOnUiThread {
+            vm.selectTab(Route.Dashboard)
+            vm.refreshDashboard()
+        }
+        waitForText("Approved · on appeal", substring = true)
+        shot("11a-dashboard-tribunal")
+
+        compose.runOnUiThread { vm.openDigest() }
+        waitForText("Decided by the Competition Tribunal")
+        shot("11b-digest-tribunal")
+        back()
+
+        compose.runOnUiThread {
+            vm.openMerger("MN-01068")
+            vm.loadDetail("MN-01068")
+        }
+        waitForText("Tribunal determination")
+        shot("11c-detail-tribunal-decided")
+        compose.onNodeWithTag("detail").performScrollToNode(hasText("Other matters between these parties"))
+        waitForText("Earlier site", substring = true)
+        shot("11d-detail-same-parties")
+        back()
+
+        compose.runOnUiThread {
+            vm.openIndustries()
+            vm.loadIndustries()
+        }
+        waitForText("3 of 3 industries · 340 reviews")
+        compose.onNodeWithText("Waivers").performClick()
+        waitForText("2 of 2 industries · 244 waivers")
+        shot("11e-industries-waivers")
+        Fixtures.overrides.clear()
     }
 
     /** A widget as the launcher would draw it, at [widthDp] by [heightDp]. */
