@@ -55,8 +55,9 @@ to the browser. `openUrl` always pins a browser package, or a "view on the
 site" would come straight back into the app.
 
 Parties (`ui/PartyScreen.kt`, `Route.Party`) are the site's `PartyDetail`: a
-party's name, the other names it's filed under, its counts, and its mergers by
-role (acquirer, target, other), each grouped by phase as an industry's are. A
+party's name, the other names it's filed under, what the business is (only the
+major parties have a `description`, hand-written on the site), its counts, and
+its mergers by role (acquirer, target, other), each grouped by phase as an industry's are. A
 party name on a merger's page opens it where the merger lists a `party_page`,
 as the site links them; `/parties/{id}` links open it too, while `/parties`
 itself has no screen and goes to the browser. Records come from the site's
@@ -64,6 +65,14 @@ itself has no screen and goes to the browser. Records come from the site's
 not looked up (`PartyShards`, FNV-1a, a port of the site's `utils/shard.js`
 and `scripts/shard.py`), and `LogicTest` checks it against a copy of the
 site's `fixtures/shard-cases.json`. If the hash changes there, change it here.
+
+Search (`ui/SearchScreen.kt`) finds industries by `IndustryIndex.matching`, a
+port of the site's `frontend/src/utils/industrySearch.js` over
+`industries.json`, whose `broader` list adds the divisions, subdivisions and
+groups; each has a follow button in its row. The Industries screen's own search
+is the site's `/industries` one, a plain filter over the tagged codes. The merger list's
+"Last updated" order (`sortedBy` in `data/Status.kt`) ports `utils/mergerSort.js`:
+keep both in step.
 
 Recent events (the dashboard, below Coming up) is the site's
 `RecentEventsTimeline` over `recent-events.json`. Which types it lists and

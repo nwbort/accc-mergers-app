@@ -243,7 +243,7 @@ fun IndustryScreen(vm: AppViewModel, code: String) {
     val context = LocalContext.current
     val snackbar = remember { SnackbarHostState() }
     val toggleMerger = rememberMergerFollowToggle(vm, snackbar)
-    val scope = rememberCoroutineScope()
+    val toggleIndustry = rememberIndustryFollowToggle(vm, snackbar)
     LaunchedEffect(code) { vm.loadIndustry(code) }
 
     val file = state.value
@@ -251,23 +251,6 @@ fun IndustryScreen(vm: AppViewModel, code: String) {
     // The node carries its own name; the index is the fallback for a code with no node.
     val name = node?.name ?: index.value?.industries?.firstOrNull { it.code == code }?.name ?: code
     val followed = tracking.isIndustryTracked(code)
-    val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
-
-    val haptic = rememberFollowHaptics()
-    val toggleFollow = {
-        val now = vm.toggleIndustryFollow(code, name)
-        haptic(now)
-        if (now && Notifier.needsPermission(context)) {
-            notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-        }
-        scope.launch {
-            snackbar.currentSnackbarData?.dismiss()
-            snackbar.showSnackbar(
-                if (now) "Following: you'll hear of new filings and determinations" else "No longer following",
-            )
-        }
-        Unit
-    }
 
     Scaffold(
         contentWindowInsets = WindowInsets(0),
@@ -280,7 +263,7 @@ fun IndustryScreen(vm: AppViewModel, code: String) {
                     if (node != null) {
                         FilledTonalIconToggleButton(
                             checked = followed,
-                            onCheckedChange = { toggleFollow() },
+                            onCheckedChange = { toggleIndustry(code, name) },
                             shapes = IconButtonDefaults.toggleableShapes(),
                         ) {
                             Icon(
@@ -528,6 +511,31 @@ internal fun GroupHeader(phase: IndustryPhase, count: Int) {
 }
 
 // ---- shared -------------------------------------------------------------------
+
+/**
+ * Follow or unfollow an industry (code, name), with a toggle haptic, the
+ * notification permission asked for on a first follow, and a word on [snackbar].
+ */
+@Composable
+internal fun rememberIndustryFollowToggle(vm: AppViewModel, snackbar: SnackbarHostState): (String, String) -> Unit {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val haptic = rememberFollowHaptics()
+    val notifyPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    return { code, name ->
+        val now = vm.toggleIndustryFollow(code, name)
+        haptic(now)
+        if (now && Notifier.needsPermission(context)) {
+            notifyPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        }
+        scope.launch {
+            snackbar.currentSnackbarData?.dismiss()
+            snackbar.showSnackbar(
+                if (now) "Following: you'll hear of new filings and determinations" else "No longer following",
+            )
+        }
+    }
+}
 
 @Composable
 internal fun BackButton(vm: AppViewModel) {

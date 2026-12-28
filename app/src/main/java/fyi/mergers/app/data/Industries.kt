@@ -11,6 +11,11 @@ fun industryPageUrl(code: String) = "$SITE/industries/$code"
 @Serializable
 data class IndustryIndex(
     val industries: List<IndustryEntry> = emptyList(),
+    /**
+     * The divisions, subdivisions and groups above those codes, each counted
+     * over everything under it, for [matching]. Null in data from before Dec 2026.
+     */
+    val broader: List<IndustryEntry>? = null,
     /** Distinct mergers: a merger tagged with two codes counts once here, twice in the entries. */
     val total_mergers: Int = 0,
     val total_notifications: Int? = null,
@@ -24,10 +29,56 @@ data class IndustryIndex(
 data class IndustryEntry(
     val code: String = "",
     val name: String = "",
+    /** Only on [IndustryIndex.broader]'s entries; the rest are nearly all classes. */
+    val level: String? = null,
     val merger_count: Int = 0,
     val notification_count: Int? = null,
     val waiver_count: Int? = null,
 )
+
+private val searchToken = Regex("\"([^\"]+)\"|(\\S+)")
+
+/** A search's words, lowercased, with a "quoted phrase" kept whole (tokenize in the site's utils/searchIndex.js). */
+fun searchTokens(query: String): List<String> =
+    searchToken.findAll(query).map { m -> m.groupValues[1].ifEmpty { m.groupValues[2] }.lowercase() }.toList()
+
+/** Shorter than this, a word is still being typed and starts half the names. */
+private const val MIN_INDUSTRY_TOKEN = 3
+
+private val breakingPunctuation = Regex("[(),/-]")
+private val codeQuery = Regex("^\\d{2,4}$")
+private val levelsByBreadth = listOf("division", "subdivision", "group", "class")
+
+/**
+ * The industries a search names, busiest first, broader levels among them. A
+ * port of matchIndustries in the site's utils/industrySearch.js.
+ *
+ * Unlike the merger search, a word has to *start* a word of the name: "port"
+ * finds Port Operators, not every Transport and Support Services. A search
+ * that is just a number is read as the start of an ANZSIC code.
+ */
+fun IndustryIndex.matching(query: String): List<IndustryEntry> {
+    val tokens = searchTokens(query.replace(breakingPunctuation, " "))
+    val matches: (IndustryEntry) -> Boolean = when {
+        tokens.size == 1 && codeQuery.matches(tokens[0]) -> { i -> i.code.startsWith(tokens[0]) }
+        tokens.any { it.length >= MIN_INDUSTRY_TOKEN } -> { i ->
+            val name = " " + i.name.lowercase().replace(breakingPunctuation, " ")
+            tokens.all { " $it" in name }
+        }
+        else -> return emptyList()
+    }
+    // `broader` has every level above class worth offering, and its count is the
+    // one the industry's page shows. A broader code tagged directly but missing
+    // from it only repeats a narrower one ("Gas Supply", 27 and 2700).
+    val byCode = LinkedHashMap<String, IndustryEntry>()
+    industries.filter { broader == null || it.code.length >= 4 }.forEach { byCode[it.code] = it }
+    broader?.forEach { byCode[it.code] = it }
+    return byCode.values.filter { it.name.isNotEmpty() && matches(it) }.sortedWith(
+        compareByDescending<IndustryEntry> { it.merger_count }
+            .thenBy { levelsByBreadth.indexOf(it.level ?: "class") }
+            .thenBy(String.CASE_INSENSITIVE_ORDER) { it.name },
+    )
+}
 
 /** The all / notifications / waivers toggle on the industries screen (Industries.jsx). */
 enum class IndustryMatterType(val label: String, val noun: String) {

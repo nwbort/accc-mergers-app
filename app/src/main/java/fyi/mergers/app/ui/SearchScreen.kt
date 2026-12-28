@@ -15,12 +15,17 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Category
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.IconButtonDefaults
+import androidx.compose.material3.IconToggleButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -46,7 +51,9 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import fyi.mergers.app.data.IndustryNode
 import fyi.mergers.app.data.MergerIds
+import fyi.mergers.app.data.matching
 
 /** Industries shown before "Show all": enough to find one by name, short enough to leave room for mergers. */
 private const val INDUSTRIES_SHOWN = 4
@@ -56,10 +63,10 @@ private const val MERGERS_SHOWN = 10
 
 /**
  * Search across the site from the dashboard: industries by name or ANZSIC
- * code, then mergers by name, ID, party or industry. Each section shows the
+ * code, divisions down to classes, each with its own follow button, then mergers by name, ID, party or industry. Each section shows the
  * best few; the merger list and the full industry matches are a tap away.
  */
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun SearchScreen(vm: AppViewModel) {
     val listState by vm.list.collectAsStateWithLifecycle()
@@ -83,7 +90,7 @@ fun SearchScreen(vm: AppViewModel) {
     }
     val industries = remember(industriesState.value, query) {
         if (blank) emptyList()
-        else industriesState.value?.let { vm.filterIndustries(it.industries, query) }.orEmpty()
+        else industriesState.value?.matching(query).orEmpty()
     }
     var allIndustries by rememberSaveable(query) { mutableStateOf(false) }
     val loading = listState.value == null && listState.loading || industriesState.value == null && industriesState.loading
@@ -107,6 +114,7 @@ fun SearchScreen(vm: AppViewModel) {
 
     val snackbar = remember { SnackbarHostState() }
     val toggleFollow = rememberMergerFollowToggle(vm, snackbar)
+    val toggleIndustry = rememberIndustryFollowToggle(vm, snackbar)
     Scaffold(
         contentWindowInsets = WindowInsets(0),
         snackbarHost = { SnackbarHost(snackbar) },
@@ -162,7 +170,7 @@ fun SearchScreen(vm: AppViewModel) {
                         items(shown, key = { "i-" + it.code }) { i ->
                             ListRow(
                                 title = i.name,
-                                subtitle = "ANZSIC ${i.code} · ${i.merger_count} ${if (i.merger_count == 1) "merger" else "mergers"}",
+                                subtitle = "ANZSIC ${IndustryNode.LEVEL_LABELS[i.level]?.let { "${it.lowercase()} " }.orEmpty()}${i.code} · ${i.merger_count} ${if (i.merger_count == 1) "merger" else "mergers"}",
                                 trailing = null,
                                 onClick = { go { vm.openIndustry(i.code) } },
                                 leading = {
@@ -172,6 +180,19 @@ fun SearchScreen(vm: AppViewModel) {
                                         tint = MaterialTheme.colorScheme.primary,
                                         modifier = Modifier.size(20.dp),
                                     )
+                                },
+                                action = {
+                                    val followed = tracking.isIndustryTracked(i.code)
+                                    IconToggleButton(
+                                        checked = followed,
+                                        onCheckedChange = { toggleIndustry(i.code, i.name) },
+                                        shapes = IconButtonDefaults.toggleableShapes(),
+                                    ) {
+                                        Icon(
+                                            if (followed) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                                            contentDescription = "${if (followed) "Unfollow" else "Follow"} ${i.name}",
+                                        )
+                                    }
                                 },
                             )
                         }

@@ -69,6 +69,7 @@ import fyi.mergers.app.data.MergerEvent
 import fyi.mergers.app.data.MergersJson
 import fyi.mergers.app.data.RecentDetermination
 import fyi.mergers.app.data.SamePartyMerger
+import fyi.mergers.app.data.PartyShardFile
 import fyi.mergers.app.data.Stats
 import fyi.mergers.app.data.Status
 import fyi.mergers.app.data.TribunalDocument
@@ -871,6 +872,44 @@ class AppTest {
         compose.onNodeWithText("Waivers").performClick()
         waitForText("2 of 2 industries · 244 waivers")
         shot("11e-industries-waivers")
+        back()
+
+        // Search offers the levels above the tagged industries, and follows one from its row.
+        Fixtures.overrides["industries.json"] = MergersJson.encodeToString(
+            IndustryIndex.serializer(),
+            splitIndustries.copy(
+                broader = listOf(
+                    IndustryEntry("K", "Financial and Insurance Services", "division", merger_count = 320),
+                    IndustryEntry("62", "Finance", "subdivision", merger_count = 312),
+                ),
+            ),
+        )
+        compose.runOnUiThread {
+            vm.openSearch()
+            vm.searchQuery = "financ"
+            vm.loadIndustries()
+        }
+        waitForText("ANZSIC division K · 320 mergers")
+        compose.onNodeWithContentDescription("Follow Finance").performClick()
+        waitUntil { Graph.store.current().isIndustryTracked("62") }
+        compose.onNodeWithContentDescription("Unfollow Finance").assertExists()
+        shot("11f-search-broader-industries")
+        back()
+
+        // A major party's page says what the business is.
+        val shard = MergersJson.decodeFromString(PartyShardFile.serializer(), Fixtures.read("parties/shard-9d.json")!!)
+        Fixtures.overrides["parties/shard-9d.json"] = MergersJson.encodeToString(
+            PartyShardFile.serializer(),
+            shard.copy(
+                parties = shard.parties + ("coles" to shard.parties.getValue("coles").copy(
+                    description = "Coles Group is an ASX-listed retailer (ASX: COL) principally operating Coles " +
+                        "Supermarkets across Australia, and liquor stores under the Liquorland brands.",
+                )),
+            ),
+        )
+        compose.runOnUiThread { vm.openParty("coles") }
+        waitForText("Coles Group is an ASX-listed retailer", substring = true)
+        shot("11g-party-description")
         Fixtures.overrides.clear()
     }
 

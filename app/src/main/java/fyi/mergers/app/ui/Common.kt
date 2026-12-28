@@ -610,6 +610,8 @@ fun ListRow(
     leading: @Composable (() -> Unit)? = null,
     emphasis: Boolean = false,
     modifier: Modifier = Modifier,
+    /** A button of the row's own at its end, beside what tapping the row does. */
+    action: @Composable (() -> Unit)? = null,
 ) {
     Row(
         modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
@@ -638,6 +640,7 @@ fun ListRow(
         if (trailing != null) {
             Text(trailing, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
         }
+        action?.invoke()
     }
 }
 

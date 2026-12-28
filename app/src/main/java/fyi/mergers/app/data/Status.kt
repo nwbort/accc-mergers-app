@@ -219,17 +219,22 @@ private val summaryWord = Regex("""\bsummary\b""", RegexOption.IGNORE_CASE)
 private val reasonsWord = Regex("""\breasons\b""", RegexOption.IGNORE_CASE)
 private val tribunalIssuer = Regex("""^[\s\-–—]*$|tribunal""", RegexOption.IGNORE_CASE)
 
+/**
+ * How well a Tribunal document answers "what did it decide, and why?": its full
+ * reasons, then the summary handed down while those are cleared for publication,
+ * then the bare determination, which is only the orders. 0 isn't a decision.
+ */
 private fun decisionDocumentRank(description: String?): Int {
     val d = description.orEmpty()
     if (!decisionWord.containsMatchIn(d)) return 0
-    if (summaryWord.containsMatchIn(d)) return 1
-    return if (reasonsWord.containsMatchIn(d)) 3 else 2
+    if (summaryWord.containsMatchIn(d)) return 2
+    return if (reasonsWord.containsMatchIn(d)) 3 else 1
 }
 
 /**
  * The Tribunal's decision document on one of its matters (an entry of
  * [MergerDetail.appeals]), or null while there isn't one. Links the summary
- * until the full document is published, then that. Only documents from the day
+ * until the full reasons are published, then those. Only documents from the day
  * the matter concluded count, since interlocutory rulings can also be titled
  * "Determination".
  */
@@ -285,12 +290,27 @@ fun List<MergerSummary>.sortedBy(order: SortOrder): List<MergerSummary> = when (
     // on date; the page's own modified time is the real order within a day.
     SortOrder.UPDATED -> sortedWith(
         compareByDescending<MergerSummary> { it.latest_event_date?.take(10) ?: "" }
-            .thenByDescending { modifiedInstant(it.page_modified_datetime) },
+            .thenByDescending { modifiedInstant(it) },
     )
     SortOrder.NOTIFIED -> sortedByDescending { it.effective_notification_datetime ?: "" }
     SortOrder.DETERMINED -> sortedByDescending { it.determination_publication_date ?: "" }
     SortOrder.NAME -> sortedBy { it.merger_name.lowercase() }
 }
 
-private fun modifiedInstant(value: String?): Long =
-    value?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() } ?: 0L
+private const val OFF_REGISTER_MARGIN_MS = 48 * 60 * 60 * 1000L
+
+/**
+ * Where a merger sits among a day's updates. A page last modified well before
+ * the latest event isn't where that event came from: it is a Tribunal or Federal
+ * Court one, which never touches the ACCC's page, so the matter leads its day
+ * rather than trailing it. The margin leaves alone a page published the evening
+ * before the event's date (modifiedMs in the site's utils/mergerSort.js).
+ */
+private fun modifiedInstant(m: MergerSummary): Long {
+    val modified = epochMillis(m.page_modified_datetime) ?: return 0L
+    val event = epochMillis(m.latest_event_date) ?: return modified
+    return if (modified < event - OFF_REGISTER_MARGIN_MS) Long.MAX_VALUE else modified
+}
+
+private fun epochMillis(value: String?): Long? =
+    value?.let { runCatching { java.time.OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
