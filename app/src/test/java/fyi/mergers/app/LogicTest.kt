@@ -73,6 +73,8 @@ import fyi.mergers.app.data.displayParties
 import fyi.mergers.app.data.PartyName
 import fyi.mergers.app.data.PartyShardFile
 import fyi.mergers.app.data.PartyShards
+import fyi.mergers.app.data.PreNotification
+import fyi.mergers.app.data.PreNotificationSummary
 import fyi.mergers.app.data.PartyPage
 import fyi.mergers.app.data.Party
 import fyi.mergers.app.data.phase2DeterminationDocUrl
@@ -1070,5 +1072,22 @@ class LogicTest {
         assertEquals(8, IndustryMatterType.WAIVERS.total(idx))
         assertEquals(5, IndustryMatterType.NOTIFICATIONS.count(idx.industries[1]))
         assertEquals(0, IndustryMatterType.WAIVERS.count(idx.industries[1]))
+    }
+
+    @Test
+    fun pre_notification_is_worded_by_its_kind() {
+        fun s(kind: String, date: String?, confidence: String? = "low") = PreNotificationSummary(kind, date, confidence)
+        assertEquals("Around 10 Mar 2026", PreNotification.start(s("around", "2026-03-10")))
+        assertEquals("Before 8 Jan 2026", PreNotification.start(s("before", "2026-01-08")))
+        assertEquals("After 30 Nov 2026", PreNotification.start(s("after", "2026-11-30")))
+        // Little or none has no date, so there's no row for it on the timeline.
+        assertNull(PreNotification.start(s("none", null)))
+        assertTrue(PreNotification.none(s("none", null)))
+        // A waiver has no estimate, and a kind added later isn't guessed at.
+        assertNull(PreNotification.start(null))
+        assertFalse(PreNotification.none(null))
+        assertNull(PreNotification.start(s("between", "2026-03-10")))
+        assertEquals("Our estimate, medium confidence", PreNotification.note(s("around", "2026-03-10", "medium")))
+        assertEquals("Our estimate", PreNotification.note(s("around", "2026-03-10", null)))
     }
 }

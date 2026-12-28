@@ -70,6 +70,7 @@ import fyi.mergers.app.data.MergersJson
 import fyi.mergers.app.data.RecentDetermination
 import fyi.mergers.app.data.SamePartyMerger
 import fyi.mergers.app.data.PartyShardFile
+import fyi.mergers.app.data.PreNotificationSummary
 import fyi.mergers.app.data.Stats
 import fyi.mergers.app.data.Status
 import fyi.mergers.app.data.TribunalDocument
@@ -910,6 +911,30 @@ class AppTest {
         compose.runOnUiThread { vm.openParty("coles") }
         waitForText("Coles Group is an ASX-listed retailer", substring = true)
         shot("11g-party-description")
+        back()
+
+        // The estimated start of pre-notification is a fact, and the foot of the timeline.
+        val phase2Matter = MergersJson.decodeFromString(MergerDetail.serializer(), Fixtures.read("mergers/MN-01072.json")!!)
+        Fixtures.overrides["mergers/MN-01072.json"] = MergersJson.encodeToString(
+            MergerDetail.serializer(),
+            phase2Matter.copy(pre_notification_summary = PreNotificationSummary("before", "2026-01-08", "low")),
+        )
+        compose.runOnUiThread { vm.openMerger("MN-01072") }
+        waitForText("Before 8 Jan 2026")
+        shot("11h-pre-notification-fact")
+        compose.onNodeWithTag("detail").performScrollToNode(hasTestTag("pre-notification"))
+        shot("11i-pre-notification-timeline")
+        back()
+
+        // With next to none, only the fact says so.
+        Fixtures.overrides["mergers/MN-20013.json"] = MergersJson.encodeToString(
+            MergerDetail.serializer(),
+            MergersJson.decodeFromString(MergerDetail.serializer(), Fixtures.read("mergers/MN-20013.json")!!)
+                .copy(pre_notification_summary = PreNotificationSummary("none", null, "high")),
+        )
+        compose.runOnUiThread { vm.openMerger("MN-20013") }
+        waitForText("Little or none")
+        compose.onNodeWithTag("pre-notification").assertDoesNotExist()
         Fixtures.overrides.clear()
     }
 

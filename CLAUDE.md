@@ -66,6 +66,13 @@ not looked up (`PartyShards`, FNV-1a, a port of the site's `utils/shard.js`
 and `scripts/shard.py`), and `LogicTest` checks it against a copy of the
 site's `fixtures/shard-cases.json`. If the hash changes there, change it here.
 
+Pre-notification (`data/PreNotification.kt`): a merger's page gives the site's
+estimate of when it began (`pre_notification_summary`: `kind`, `start_date`,
+`confidence`) as a fact and as the last row of its timeline, with a hollow dot
+because it isn't on the register. The kinds are the site's
+`frontend/src/utils/preNotification.js`, whose own timeline words the row the
+same way: keep both in step. "Little or none" has no date, so it's a fact only.
+
 Search (`ui/SearchScreen.kt`) finds industries by `IndustryIndex.matching`, a
 port of the site's `frontend/src/utils/industrySearch.js` over
 `industries.json`, whose `broader` list adds the divisions, subdivisions and

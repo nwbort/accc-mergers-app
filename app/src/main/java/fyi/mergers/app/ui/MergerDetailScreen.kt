@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -111,6 +112,8 @@ import fyi.mergers.app.data.MergerDetail
 import fyi.mergers.app.data.displayParties
 import fyi.mergers.app.data.MergerEvent
 import fyi.mergers.app.data.MergerIds
+import fyi.mergers.app.data.PreNotification
+import fyi.mergers.app.data.PreNotificationSummary
 import fyi.mergers.app.data.Reasons
 import fyi.mergers.app.data.Status
 import fyi.mergers.app.data.determinationDocUrl
@@ -428,11 +431,16 @@ private fun Detail(vm: AppViewModel, m: MergerDetail, listState: LazyListState) 
         }
 
         if (events.isNotEmpty()) {
+            val preNotification = PreNotification.start(m.pre_notification_summary)
             item { SectionTitle("Timeline") }
             items(events.size) { i ->
-                EventRow(events[i], last = i == events.lastIndex, withReasons = events[i] !== decision?.first) { url ->
+                EventRow(events[i], last = i == events.lastIndex && preNotification == null, withReasons = events[i] !== decision?.first) { url ->
                     openUrl(context, url)
                 }
+            }
+            // It comes before anything on the register, so it's always the last row.
+            preNotification?.let { start ->
+                item { PreNotificationRow(start, m.pre_notification_summary) }
             }
         }
 
@@ -595,6 +603,13 @@ private fun Facts(m: MergerDetail) {
         Dates.format(m.original_notification_datetime)
             ?.takeIf { m.original_notification_datetime?.take(10) != m.effective_notification_datetime?.take(10) }
             ?.let { add(FactRow("First notified", it)) }
+        m.pre_notification_summary?.let { s ->
+            val start = PreNotification.start(s)
+            when {
+                start != null -> add(FactRow("Entered pre-notification", start, PreNotification.note(s)))
+                PreNotification.none(s) -> add(FactRow("Pre-notification", "Little or none", PreNotification.note(s)))
+            }
+        }
         if (m.phase_1_determination == Status.REFERRED_TO_PHASE_2) {
             Dates.format(m.phase_1_determination_date)?.let { add(FactRow("Referred to phase 2", it)) }
         }
@@ -903,6 +918,28 @@ private fun EventRow(e: MergerEvent, last: Boolean, withReasons: Boolean = true,
                     }
                 }
             }
+        }
+    }
+}
+
+/**
+ * The timeline's foot: when pre-notification is estimated to have begun. Its
+ * dot is hollow, as it isn't an event on the register.
+ */
+@Composable
+private fun PreNotificationRow(start: String, summary: PreNotificationSummary?) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("pre-notification")) {
+        Box(Modifier.width(20.dp), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.padding(top = 6.dp).size(10.dp).border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
+        }
+        Column(Modifier.weight(1f).padding(start = 8.dp, bottom = 14.dp)) {
+            Text(start, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Entered pre-notification", style = MaterialTheme.typography.bodyMedium)
+            Text(
+                PreNotification.note(summary),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
         }
     }
 }
