@@ -44,8 +44,9 @@ import fyi.mergers.app.data.partyPageUrl
 
 /**
  * One party, as the site's /parties/{id}: its name, the other names it's
- * filed under, its counts, and its mergers by the part it played (acquirer,
- * target, other), each grouped by phase as an industry's are.
+ * filed under, what the business is (the major parties), its counts, and its
+ * mergers by the part it played (acquirer, target, other), each grouped by
+ * phase as an industry's are.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -144,6 +145,9 @@ private fun PartyContent(vm: AppViewModel, party: PartyRecord, toggleMerger: (St
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                         modifier = Modifier.padding(top = 6.dp),
                     )
+                }
+                party.description?.takeIf { it.isNotBlank() }?.let {
+                    Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 12.dp))
                 }
             }
         }

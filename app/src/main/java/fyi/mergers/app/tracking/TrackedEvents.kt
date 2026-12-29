@@ -130,9 +130,7 @@ object TrackedEvents {
         }
         if (m.under_judicial_review) {
             m.judicial_reviews.filter { it.status != "concluded" }.forEach { review ->
-                review.listings.filter { it.hearing && it.date != null }.forEach { listing ->
-                    if ((Dates.daysUntil(listing.date) ?: -1) > 0) add(listing.date, "Federal Court hearing")
-                }
+                review.listings.filter { it.hearing }.forEach { add(it.date, "Federal Court hearing") }
             }
         }
 

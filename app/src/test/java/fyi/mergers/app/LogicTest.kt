@@ -57,6 +57,9 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import fyi.mergers.app.data.AppealSummary
+import fyi.mergers.app.data.CourtListing
+import fyi.mergers.app.data.JudicialReview
+import fyi.mergers.app.data.matching
 import fyi.mergers.app.data.IndustryEntry
 import fyi.mergers.app.data.IndustryMatterType
 import fyi.mergers.app.data.MergerSummary
@@ -70,6 +73,8 @@ import fyi.mergers.app.data.displayParties
 import fyi.mergers.app.data.PartyName
 import fyi.mergers.app.data.PartyShardFile
 import fyi.mergers.app.data.PartyShards
+import fyi.mergers.app.data.PreNotification
+import fyi.mergers.app.data.PreNotificationSummary
 import fyi.mergers.app.data.PartyPage
 import fyi.mergers.app.data.Party
 import fyi.mergers.app.data.phase2DeterminationDocUrl
@@ -210,6 +215,89 @@ class LogicTest {
         assertEquals(byName.sorted(), byName)
         val updated = list.sortedBy(SortOrder.UPDATED).map { it.latest_event_date ?: "" }
         assertEquals(updated.sortedDescending(), updated)
+    }
+
+    @Test
+    fun a_tribunal_event_leads_its_day() {
+        val day = "2026-10-01T12:00:00Z"
+        fun m(id: String, modified: String?) = MergerSummary(id, latest_event_date = day, page_modified_datetime = modified)
+        val sorted = listOf(
+            m("no-time", null),
+            // Published the evening before: the ACCC's own event, not one from elsewhere.
+            m("eve", "2026-09-30T22:17:20+10:00"),
+            m("early", "2026-10-01T09:00:00+10:00"),
+            // The ACCC's page was last modified months before the Tribunal decided.
+            m("tribunal", "2026-07-03T16:56:44+10:00"),
+            m("late", "2026-10-01T17:00:00+10:00"),
+        ).sortedBy(SortOrder.UPDATED).map { it.merger_id }
+        assertEquals(listOf("tribunal", "late", "early", "eve", "no-time"), sorted)
+    }
+
+    @Test
+    fun a_court_hearing_is_due_until_its_day_is_over() {
+        // Pinned today is 2026-11-06.
+        val m = MergerDetail(
+            merger_id = "MN-01068",
+            status = Status.ASSESSMENT_COMPLETED,
+            accc_determination = Status.NOT_APPROVED,
+            under_judicial_review = true,
+            judicial_reviews = listOf(
+                JudicialReview(
+                    status = "current",
+                    listings = listOf(
+                        CourtListing(date = "2026-11-05", hearing = true),
+                        CourtListing(date = "2026-11-06", hearing = true),
+                        CourtListing(date = "2026-11-20", hearing = false),
+                    ),
+                ),
+            ),
+        )
+        assertEquals(listOf("Federal Court hearing" to "2026-11-06"), TrackedEvents.upcoming(m).map { it.title to it.date })
+    }
+
+    /** The cases of the site's utils/__tests__/industrySearch.test.js. */
+    @Test
+    fun industries_are_searched_like_the_site() {
+        val index = IndustryIndex(
+            industries = listOf(
+                IndustryEntry("4123", "Liquor Retailing", merger_count = 37),
+                IndustryEntry("5212", "Port and Water Transport Terminal Operations", merger_count = 4),
+                IndustryEntry("4610", "Road Freight Transport", merger_count = 9),
+                IndustryEntry("67", "Property Operators and Real Estate Services", merger_count = 2),
+            ),
+            broader = listOf(
+                IndustryEntry("G", "Retail Trade", "division", merger_count = 140),
+                IndustryEntry("67", "Property Operators and Real Estate Services", "subdivision", merger_count = 90),
+            ),
+        )
+        fun codes(query: String, from: IndustryIndex = index) = from.matching(query).map { it.code }
+        // Broader levels among the tagged industries, busiest first.
+        assertEquals(listOf("G", "4123"), codes("retail"))
+        // From the start of a word, in any order.
+        assertEquals(listOf("5212"), codes("port"))
+        assertEquals(listOf("4610"), codes("transport road"))
+        // The whole-subtree count where a code is in both lists.
+        assertEquals(listOf(index.broader!![1]), index.matching("property"))
+        // A number is a code; a merger id isn't.
+        assertEquals(listOf("4123"), codes("412"))
+        assertEquals(emptyList<String>(), codes("MN-01016"))
+        // Nothing for a word barely begun.
+        assertEquals(emptyList<String>(), codes("re"))
+        assertEquals(emptyList<String>(), codes(""))
+        // Data from before the broader levels were added.
+        assertEquals(listOf("4123"), codes("liquor", index.copy(broader = null)))
+        assertEquals(listOf("67"), codes("property", index.copy(broader = null)))
+        // A hyphen is a break in the search, as in the name.
+        val building = IndustryIndex(listOf(IndustryEntry("3020", "Non-Residential Building Construction", merger_count = 3)))
+        assertEquals(listOf("3020"), codes("non-residential", building))
+        assertEquals(listOf("3020"), codes("\"non-residential building\"", building))
+        assertEquals(emptyList<String>(), codes("non-store", building))
+        // Once only, when a matter is tagged above class level too.
+        val gas = IndustryIndex(
+            industries = listOf(IndustryEntry("27", "Gas Supply", merger_count = 1), IndustryEntry("2700", "Gas Supply", merger_count = 2)),
+            broader = listOf(IndustryEntry("D", "Electricity, Gas, Water and Waste Services", "division", merger_count = 30)),
+        )
+        assertEquals(listOf("D", "2700"), codes("gas", gas))
     }
 
     @Test
@@ -834,12 +922,15 @@ class LogicTest {
         fun appeal(docs: List<TribunalDocument>, status: String = "concluded", outcome: String = "set_aside") =
             AppealSummary(status = status, outcome = outcome, concluded_date = "2026-12-22", documents = docs)
 
-        // Summary until full determination or reasons appear
+        // Summary until the full reasons appear; the bare determination is only the orders
         assertEquals("https://mergers.fyi/summary.pdf?raw=1", appeal(listOf(summary) + early).tribunalDecisionDocUrl())
         assertEquals(
             "https://mergers.fyi/full.pdf?raw=1",
-            appeal(listOf(summary, doc("2026-12-22", "Determination", "/full.pdf")) + early).tribunalDecisionDocUrl(),
+            appeal(listOf(summary, doc("2027-01-15", "Reasons for Determination", "/full.pdf")) + early).tribunalDecisionDocUrl(),
         )
+        val orders = doc("2026-12-22", "Determination", "/orders.pdf")
+        assertEquals("https://mergers.fyi/summary.pdf?raw=1", appeal(listOf(orders, summary) + early).tribunalDecisionDocUrl())
+        assertEquals("https://mergers.fyi/orders.pdf?raw=1", appeal(listOf(orders) + early).tribunalDecisionDocUrl())
         // Prefers reasons over bare determination, and earliest between equal ranks
         assertEquals(
             "https://mergers.fyi/reasons.pdf?raw=1",
@@ -981,5 +1072,22 @@ class LogicTest {
         assertEquals(8, IndustryMatterType.WAIVERS.total(idx))
         assertEquals(5, IndustryMatterType.NOTIFICATIONS.count(idx.industries[1]))
         assertEquals(0, IndustryMatterType.WAIVERS.count(idx.industries[1]))
+    }
+
+    @Test
+    fun pre_notification_is_worded_by_its_kind() {
+        fun s(kind: String, date: String?, confidence: String? = "low") = PreNotificationSummary(kind, date, confidence)
+        assertEquals("Around 10 Mar 2026", PreNotification.start(s("around", "2026-03-10")))
+        assertEquals("Before 8 Jan 2026", PreNotification.start(s("before", "2026-01-08")))
+        assertEquals("After 30 Nov 2026", PreNotification.start(s("after", "2026-11-30")))
+        // Little or none has no date, so there's no row for it on the timeline.
+        assertNull(PreNotification.start(s("none", null)))
+        assertTrue(PreNotification.none(s("none", null)))
+        // A waiver has no estimate, and a kind added later isn't guessed at.
+        assertNull(PreNotification.start(null))
+        assertFalse(PreNotification.none(null))
+        assertNull(PreNotification.start(s("between", "2026-03-10")))
+        assertEquals("Medium confidence", PreNotification.confidence(s("around", "2026-03-10", "medium")))
+        assertNull(PreNotification.confidence(s("around", "2026-03-10", null)))
     }
 }

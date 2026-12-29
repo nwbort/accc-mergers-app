@@ -18,6 +18,7 @@ import fyi.mergers.app.data.IndustryDivisionFile
 import fyi.mergers.app.data.IndustryEntry
 import fyi.mergers.app.data.IndustryIndex
 import fyi.mergers.app.data.IndustryMatterType
+import fyi.mergers.app.data.searchTokens
 import fyi.mergers.app.data.Loaded
 import fyi.mergers.app.data.MergerDetail
 import fyi.mergers.app.data.MergerSummary
@@ -580,7 +581,7 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
     )
 
     fun applyFilter(all: List<MergerSummary>, f: ListFilter, tracked: Set<String>): List<MergerSummary> {
-        val tokens = f.query.lowercase().split(Regex("\\s+")).filter { it.isNotBlank() }
+        val tokens = searchTokens(f.query)
         return all.asSequence()
             .filter { f.phase == null || f.phase.test(it) }
             .filter { f.status == null || Status.displayed(it.accc_determination, it.status) == f.status }

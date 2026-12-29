@@ -23,6 +23,8 @@ data class PartyShardFile(
 data class PartyRecord(
     val id: String = "",
     val canonical_name: String = "",
+    /** What the business is, written by hand: only the major parties have one. */
+    val description: String? = null,
     val members: List<PartyMember> = emptyList(),
     val mergers: PartyMergers = PartyMergers(),
     val merger_count: Int = 0,

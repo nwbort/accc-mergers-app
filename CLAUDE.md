@@ -55,8 +55,9 @@ to the browser. `openUrl` always pins a browser package, or a "view on the
 site" would come straight back into the app.
 
 Parties (`ui/PartyScreen.kt`, `Route.Party`) are the site's `PartyDetail`: a
-party's name, the other names it's filed under, its counts, and its mergers by
-role (acquirer, target, other), each grouped by phase as an industry's are. A
+party's name, the other names it's filed under, what the business is (only the
+major parties have a `description`, hand-written on the site), its counts, and
+its mergers by role (acquirer, target, other), each grouped by phase as an industry's are. A
 party name on a merger's page opens it where the merger lists a `party_page`,
 as the site links them; `/parties/{id}` links open it too, while `/parties`
 itself has no screen and goes to the browser. Records come from the site's
@@ -64,6 +65,23 @@ itself has no screen and goes to the browser. Records come from the site's
 not looked up (`PartyShards`, FNV-1a, a port of the site's `utils/shard.js`
 and `scripts/shard.py`), and `LogicTest` checks it against a copy of the
 site's `fixtures/shard-cases.json`. If the hash changes there, change it here.
+
+Pre-notification (`data/PreNotification.kt`): a merger's page gives the site's
+estimate of when it began (`pre_notification_summary`: `kind`, `start_date`,
+`confidence`) as a fact and as the last row of its timeline, with a hollow dot
+because it isn't on the register. Both are marked "Estimated" over a dotted rule
+in the confidence's colour (`EstimatedMark`, `confidenceColor`), as the site's
+card marks its date, with the rating on a tap. The kinds are the site's
+`frontend/src/utils/preNotification.js`, whose own timeline words the row the
+same way: keep both in step. "Little or none" has no date, so it's a fact only.
+
+Search (`ui/SearchScreen.kt`) finds industries by `IndustryIndex.matching`, a
+port of the site's `frontend/src/utils/industrySearch.js` over
+`industries.json`, whose `broader` list adds the divisions, subdivisions and
+groups; each has a follow button in its row. The Industries screen's own search
+is the site's `/industries` one, a plain filter over the tagged codes. The merger list's
+"Last updated" order (`sortedBy` in `data/Status.kt`) ports `utils/mergerSort.js`:
+keep both in step.
 
 Recent events (the dashboard, below Coming up) is the site's
 `RecentEventsTimeline` over `recent-events.json`. Which types it lists and

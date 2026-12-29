@@ -160,6 +160,7 @@ data class MergerDetail(
     val related_merger: RelatedMerger? = null,
     val comments: List<Comment> = emptyList(),
     val phase_1_estimate: Phase1Estimate? = null,
+    val pre_notification_summary: PreNotificationSummary? = null,
     val under_appeal: Boolean = false,
     val appeal: AppealSummary? = null,
     val appeals: List<AppealSummary> = emptyList(),
@@ -251,6 +252,14 @@ val RELATED_MERGER_LABELS = mapOf(
 
 @Serializable
 data class Comment(val commentary: String = "", val date: String? = null, val author: String? = null)
+
+/** The site's estimate of when pre-notification began ([PreNotification] words it). */
+@Serializable
+data class PreNotificationSummary(
+    val kind: String? = null,
+    val start_date: String? = null,
+    val confidence: String? = null,
+)
 
 @Serializable
 data class Phase1Estimate(

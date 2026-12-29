@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.animateContentSize
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -94,6 +95,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.material3.PlainTooltip
+import androidx.compose.material3.TooltipAnchorPosition
+import androidx.compose.material3.TooltipBox
+import androidx.compose.material3.TooltipDefaults
+import androidx.compose.material3.rememberTooltipState
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.semantics.heading
@@ -111,6 +122,8 @@ import fyi.mergers.app.data.MergerDetail
 import fyi.mergers.app.data.displayParties
 import fyi.mergers.app.data.MergerEvent
 import fyi.mergers.app.data.MergerIds
+import fyi.mergers.app.data.PreNotification
+import fyi.mergers.app.data.PreNotificationSummary
 import fyi.mergers.app.data.Reasons
 import fyi.mergers.app.data.Status
 import fyi.mergers.app.data.determinationDocUrl
@@ -126,6 +139,7 @@ import fyi.mergers.app.data.tribunalDecisionDocUrl
 import fyi.mergers.app.notify.Notifier
 import fyi.mergers.app.tracking.TrackedEvents
 import fyi.mergers.app.ui.theme.AppealIndigo
+import fyi.mergers.app.ui.theme.confidenceColor
 import fyi.mergers.app.ui.theme.reasonsColors
 import fyi.mergers.app.ui.theme.relatedMergerColors
 import fyi.mergers.app.ui.theme.statusColors
@@ -428,11 +442,16 @@ private fun Detail(vm: AppViewModel, m: MergerDetail, listState: LazyListState) 
         }
 
         if (events.isNotEmpty()) {
+            val preNotification = PreNotification.start(m.pre_notification_summary)
             item { SectionTitle("Timeline") }
             items(events.size) { i ->
-                EventRow(events[i], last = i == events.lastIndex, withReasons = events[i] !== decision?.first) { url ->
+                EventRow(events[i], last = i == events.lastIndex && preNotification == null, withReasons = events[i] !== decision?.first) { url ->
                     openUrl(context, url)
                 }
+            }
+            // It comes before anything on the register, so it's always the last row.
+            preNotification?.let { start ->
+                item { PreNotificationRow(start, m.pre_notification_summary) }
             }
         }
 
@@ -579,6 +598,8 @@ private data class FactRow(
     val value: String,
     val note: String? = null,
     val url: String? = null,
+    /** Set when the value is an estimate: an [EstimatedMark] goes under it. */
+    val estimate: PreNotificationSummary? = null,
 )
 
 private fun sameDay(a: String?, b: String?): Boolean =
@@ -595,6 +616,13 @@ private fun Facts(m: MergerDetail) {
         Dates.format(m.original_notification_datetime)
             ?.takeIf { m.original_notification_datetime?.take(10) != m.effective_notification_datetime?.take(10) }
             ?.let { add(FactRow("First notified", it)) }
+        m.pre_notification_summary?.let { s ->
+            val start = PreNotification.start(s)
+            when {
+                start != null -> add(FactRow("Pre-notification", start, estimate = s))
+                PreNotification.none(s) -> add(FactRow("Pre-notification", "Little or none", estimate = s))
+            }
+        }
         if (m.phase_1_determination == Status.REFERRED_TO_PHASE_2) {
             Dates.format(m.phase_1_determination_date)?.let { add(FactRow("Referred to phase 2", it)) }
         }
@@ -670,6 +698,7 @@ private fun InfoCard(rows: List<FactRow>, links: List<Pair<String, String>> = em
                                 modifier = Modifier.padding(top = 2.dp),
                             )
                         }
+                        row.estimate?.let { EstimatedMark(it, Modifier.padding(top = 2.dp)) }
                     }
                 }
             }
@@ -904,6 +933,74 @@ private fun EventRow(e: MergerEvent, last: Boolean, withReasons: Boolean = true,
                 }
             }
         }
+    }
+}
+
+/**
+ * The timeline's foot: when pre-notification is estimated to have begun. Its
+ * dot is hollow, as it isn't an event on the register.
+ */
+@Composable
+private fun PreNotificationRow(start: String, summary: PreNotificationSummary?) {
+    Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp).testTag("pre-notification")) {
+        Box(Modifier.width(20.dp), contentAlignment = Alignment.TopCenter) {
+            Box(Modifier.padding(top = 6.dp).size(10.dp).border(2.dp, MaterialTheme.colorScheme.outline, CircleShape))
+        }
+        Column(Modifier.weight(1f).padding(start = 8.dp, bottom = 14.dp)) {
+            Text(start, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            Text("Pre-notification", style = MaterialTheme.typography.bodyMedium)
+            EstimatedMark(summary)
+        }
+    }
+}
+
+/**
+ * "Estimated", over a dotted rule in the colour of its confidence, as the
+ * site's pre-notification card marks its date. The rating itself shows on a
+ * tap (or under a mouse), and TalkBack reads it with the word.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun EstimatedMark(summary: PreNotificationSummary?, modifier: Modifier = Modifier) {
+    val style = MaterialTheme.typography.labelSmall
+    val ink = MaterialTheme.colorScheme.onSurfaceVariant
+    val rating = PreNotification.confidence(summary)
+    if (rating == null) {
+        Text("Estimated", style = style, color = ink, modifier = modifier)
+        return
+    }
+    val rule = confidenceColor(summary?.confidence)
+    val tooltip = rememberTooltipState()
+    val scope = rememberCoroutineScope()
+    TooltipBox(
+        // Below, as above would cover the date and title it is about.
+        positionProvider = TooltipDefaults.rememberTooltipPositionProvider(TooltipAnchorPosition.Below),
+        tooltip = { PlainTooltip { Text(rating) } },
+        state = tooltip,
+        modifier = modifier,
+    ) {
+        Text(
+            "Estimated",
+            style = style,
+            color = ink,
+            modifier = Modifier
+                .clickable(onClickLabel = "Show confidence") { scope.launch { tooltip.show() } }
+                .semantics { contentDescription = "Estimated, ${rating.lowercase()}" }
+                .drawBehind {
+                    val dot = 2.dp.toPx()
+                    val y = size.height - dot / 2
+                    drawLine(
+                        rule,
+                        Offset(dot / 2, y),
+                        Offset(size.width, y),
+                        strokeWidth = dot,
+                        cap = StrokeCap.Round,
+                        // Dashes of no length, so each is only its round cap.
+                        pathEffect = PathEffect.dashPathEffect(floatArrayOf(0.01f, 2 * dot)),
+                    )
+                }
+                .padding(bottom = 4.dp),
+        )
     }
 }
 
