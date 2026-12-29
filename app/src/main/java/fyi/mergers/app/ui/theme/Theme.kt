@@ -261,6 +261,20 @@ private fun tile(t: Tint, dark: Boolean): StatusColors =
     if (dark) StatusColors(Color(t.darkInk).copy(alpha = 0.16f), Color(t.darkInk))
     else StatusColors(Color(t.tint), Color(t.ink))
 
+/**
+ * The dotted rule under an estimate, by how confident it is, as the site's
+ * pre-notification card has it: green, amber, then grey. Not red: a shaky
+ * estimate isn't an error.
+ */
+@Composable
+fun confidenceColor(confidence: String?): Color = confidenceColor(confidence, isDarkTheme())
+
+fun confidenceColor(confidence: String?, dark: Boolean): Color = when (confidence) {
+    "high" -> if (dark) Color(0xFF6EE7B7) else Color(0xFF047857)
+    "medium" -> if (dark) Color(0xFFFCD34D) else Color(0xFFB45309)
+    else -> if (dark) Color(0xFF9CA3AF) else Color(0xFF6B7280)
+}
+
 /** The industry pages' group accents: the site's phase-2, phase-1 and waiver fills. */
 fun phaseAccent(phase: IndustryPhase): Color = when (phase) {
     IndustryPhase.PHASE_2 -> Color(0xFF52489C)

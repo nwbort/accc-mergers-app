@@ -923,6 +923,10 @@ class AppTest {
         waitForText("Before 8 Jan 2026")
         shot("11h-pre-notification-fact")
         compose.onNodeWithTag("detail").performScrollToNode(hasTestTag("pre-notification"))
+        // Its confidence is in the colour under "Estimated", and named on a tap.
+        compose.onNodeWithText("Low confidence").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Estimated, low confidence").performClick()
+        waitForText("Low confidence")
         shot("11i-pre-notification-timeline")
         back()
 

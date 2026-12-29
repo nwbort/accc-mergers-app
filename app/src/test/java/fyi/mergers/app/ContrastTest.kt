@@ -12,6 +12,7 @@ import fyi.mergers.app.ui.theme.Light
 import fyi.mergers.app.ui.theme.RefiledAmber
 import fyi.mergers.app.ui.theme.WaiverAmber
 import fyi.mergers.app.ui.theme.chartColors
+import fyi.mergers.app.ui.theme.confidenceColor
 import fyi.mergers.app.ui.theme.digestColors
 import fyi.mergers.app.ui.theme.outcomeSliceColor
 import fyi.mergers.app.ui.theme.eventTypeColors
@@ -116,6 +117,16 @@ class ContrastTest {
                     val c = swipeBackingColors(accent, followed, dark)
                     assertText("$what swipe, followed=$followed, dark=$dark", c.onFill, c.fill)
                 }
+            }
+        }
+    }
+
+    @Test
+    fun an_estimates_rule_stands_out() {
+        for (dark in listOf(false, true)) {
+            val scheme = if (dark) Dark else Light
+            for (rating in listOf("high", "medium", "low")) for (back in listOf(scheme.surface, scheme.surfaceContainerLowest)) {
+                assertGlyph("$rating confidence rule, dark=$dark", confidenceColor(rating, dark), back)
             }
         }
     }

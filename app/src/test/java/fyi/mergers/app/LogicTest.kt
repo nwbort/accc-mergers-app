@@ -1087,7 +1087,7 @@ class LogicTest {
         assertNull(PreNotification.start(null))
         assertFalse(PreNotification.none(null))
         assertNull(PreNotification.start(s("between", "2026-03-10")))
-        assertEquals("Our estimate, medium confidence", PreNotification.note(s("around", "2026-03-10", "medium")))
-        assertEquals("Our estimate", PreNotification.note(s("around", "2026-03-10", null)))
+        assertEquals("Medium confidence", PreNotification.confidence(s("around", "2026-03-10", "medium")))
+        assertNull(PreNotification.confidence(s("around", "2026-03-10", null)))
     }
 }
